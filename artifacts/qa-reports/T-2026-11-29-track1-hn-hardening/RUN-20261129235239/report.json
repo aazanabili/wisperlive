@@ -1,0 +1,104 @@
+{
+  "schema_version": "1.0",
+  "task_id": "T-2026-11-29-track1-hn-hardening",
+  "run_id": "RUN-20261129235239",
+  "status": "PASS",
+  "secondary_conditions": [],
+  "started_at": "2026-11-29T23:52:40.127Z",
+  "completed_at": "2026-11-29T23:52:41.315Z",
+  "tested_state": {
+    "revision": "ad9226fd82813c5f45a92d0117fd11d883678cf4",
+    "base_revision": "ad9226fd82813c5f45a92d0117fd11d883678cf4",
+    "dirty_state_fingerprint": "122d1adbd643c65c75a2513e47d6532c6f799b88e2f2ed9250023a3e8d6ad510",
+    "fingerprint_scope": [
+      "workspace-non-secret"
+    ],
+    "stable": true
+  },
+  "environments": [
+    {
+      "platform": "win32-x64",
+      "runtime": "node-v26.13.1",
+      "services": []
+    }
+  ],
+  "scope": {
+    "risk_tier": "Tier 2",
+    "changed_functionalities": [],
+    "impacted_areas": [],
+    "required_checks": [
+      "cargo test -p adapter-desktop-x11 --locked"
+    ],
+    "selection_rationale": "Executed via deterministic factory-gate.mjs qa-run wrapper",
+    "excluded_areas": [],
+    "incomplete_required_checks": []
+  },
+  "traceability": [],
+  "test_changes": {
+    "created": [],
+    "updated": [],
+    "removed": []
+  },
+  "static_checks": [],
+  "commands_executed": [
+    {
+      "command": "cargo test -p adapter-desktop-x11 --locked",
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 1
+    }
+  ],
+  "test_results": {
+    "unique_tests_executed": 10,
+    "passed": 10,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "not_run": 0,
+    "timed_out": 0,
+    "total_execution_attempts": 1
+  },
+  "coverage": {
+    "available": false,
+    "metric": "lines",
+    "unit": "percent",
+    "scope": "changed_files",
+    "comparable": false,
+    "before": null,
+    "after": null,
+    "delta": null,
+    "notes": "Run coverage explicitly when required by Tier 3/4."
+  },
+  "failures": [],
+  "pre_existing_failures": [],
+  "flaky_tests": [],
+  "coverage_gaps": [],
+  "resource_usage": {
+    "elapsed_seconds": 1,
+    "budget_seconds": 120,
+    "artifact_bytes": 2143,
+    "limitations": []
+  },
+  "cleanup": {
+    "completed": true,
+    "remaining_resources": []
+  },
+  "artifacts": [
+    "artifacts/qa-reports/T-2026-11-29-track1-hn-hardening/RUN-20261129235239/raw.log"
+  ],
+  "report_detail": {
+    "mode": "compact",
+    "evidence_shortened": true,
+    "omitted_counts": {
+      "raw_log_path": "artifacts/qa-reports/T-2026-11-29-track1-hn-hardening/RUN-20261129235239/raw.log"
+    }
+  },
+  "delivery": {
+    "destination": "artifacts/qa-reports/T-2026-11-29-track1-hn-hardening/RUN-20261129235239/report.json",
+    "state": "written_and_verified"
+  },
+  "confidence": "high",
+  "confidence_rationale": "All executed checks in the declared command passed on a stable workspace state.",
+  "manager_action_required": false,
+  "recommended_manager_actions": []
+}

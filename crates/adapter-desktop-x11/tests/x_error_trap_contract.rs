@@ -25,13 +25,29 @@
 use std::fs;
 use std::path::PathBuf;
 
-fn crate_src(file: &str) -> String {
+/// CI checkouts on Windows materialize CRLF (`git autocrlf`) while local
+/// Linux/macOS checkouts stay LF (PR #19 / run 46325179403). Every source
+/// scan in this file MUST be line-ending-agnostic, so all scanned text is
+/// normalized to LF before matching. On LF input this is the identity —
+/// assertion semantics are byte-for-byte unchanged.
+fn normalize_newlines(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
+/// Raw on-disk bytes (LF *or* CRLF, exactly as checked out). Prefer
+/// [`crate_src`]; raw is only for tests that exercise the normalizer itself.
+fn crate_src_raw(file: &str) -> String {
     fs::read_to_string(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("src")
             .join(file),
     )
     .unwrap_or_else(|error| panic!("adapter-desktop-x11 src/{file} must be readable: {error}"))
+}
+
+/// Line-ending-normalized source text for scanning (see [`normalize_newlines`]).
+fn crate_src(file: &str) -> String {
+    normalize_newlines(&crate_src_raw(file))
 }
 
 // --- Structural contract: the trap wraps BOTH X windows and restores ---------
@@ -120,9 +136,12 @@ fn x_error_trap_primitives_resolve_fail_closed_and_map_bad_access_typed() {
 
 // --- Structural contract: XErrorEventHead ABI layout -------------------------
 
-#[test]
-fn x_error_event_head_matches_the_xlib_error_event_abi() {
-    let loader = crate_src("loader.rs");
+/// The ABI-layout contract itself, run against a (possibly CRLF) raw loader
+/// source. Normalizes line endings FIRST — CI's Windows checkout produced
+/// `#[repr(C)]\r\npub(crate)` where the matcher expected `\n` — then applies
+/// the exact pre-fix checks: unchanged, still exactly as strict.
+fn assert_x_error_event_head_abi(raw_loader: &str) {
+    let loader = normalize_newlines(raw_loader);
 
     // `#[repr(C)]` must directly precede the struct (no Rust layout surprises).
     let start = loader
@@ -169,6 +188,45 @@ fn x_error_event_head_matches_the_xlib_error_event_abi() {
             .contains("unsafe extern \"C\" fn(Option<XErrorHandlerFn>) -> Option<XErrorHandlerFn>"),
         "XSetErrorHandlerFn must be ABI-exact nullable Option<fn> in AND out"
     );
+}
+
+#[test]
+fn x_error_event_head_matches_the_xlib_error_event_abi() {
+    assert_x_error_event_head_abi(&crate_src_raw("loader.rs"));
+}
+
+/// CRLF-proof regression (CI failure: `nothing but visibility may sit between
+/// #[repr(C)] and XErrorEventHead, got "#[repr(C)]\r\npub(crate)"`). Proves
+/// the SAME contract function holds on an in-memory CRLF copy of the real
+/// source: (a) the fixture genuinely is CRLF *and* reproduces the exact
+/// failing shape the old line-ending-sensitive matcher produced, and (b) the
+/// normalized contract still passes — no loosened assertion.
+#[test]
+fn x_error_event_head_abi_scan_is_line_ending_agnostic_under_crlf() {
+    let lf = normalize_newlines(&crate_src_raw("loader.rs"));
+    let crlf = lf.replace('\n', "\r\n");
+
+    // Fixture fidelity: the ABI region must really be CRLF here, in the exact
+    // shape that broke the matcher on windows-latest — otherwise this proof
+    // would silently re-run on plain LF and prove nothing.
+    let start = crlf
+        .find("struct XErrorEventHead")
+        .expect("XErrorEventHead must exist in loader.rs");
+    let repr = crlf[..start]
+        .rfind("#[repr(C)]")
+        .expect("XErrorEventHead must be #[repr(C)] for the Xlib XErrorEvent ABI");
+    let raw_between = crlf[repr..start].trim();
+    assert!(
+        raw_between.contains("\r\n"),
+        "CRLF fixture must contain \\r\\n between #[repr(C)] and the struct, got {raw_between:?}"
+    );
+    assert_ne!(
+        raw_between, "#[repr(C)]\npub(crate)",
+        "fixture must reproduce the pre-fix CI failure shape, got {raw_between:?}"
+    );
+
+    // The production contract must hold on that same CRLF copy.
+    assert_x_error_event_head_abi(&crlf);
 }
 
 // --- Runtime fail-closed behavior of the public port (this host) -------------
