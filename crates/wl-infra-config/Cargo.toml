@@ -1,0 +1,12 @@
+[package]
+name = "wl-infra-config"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+# Adapter: filesystem, path resolution, atomic writer. Depends on the
+# application ports it implements; no third-party crates beyond the workspace.
+[dependencies]
+wl-app = { workspace = true }
+wl-domain = { workspace = true }

@@ -1,0 +1,10 @@
+{
+    "provider": "custom",
+    "api_keys_protected": {
+        "custom": "mock:6c6561642d736563726574",
+        "groq": "dpapi:not-a-real-blob",
+        "openai": "base64:aGVsbG8td29ybGQ="
+    },
+    "api_key_protected": "dpapi:legacy-garbage-payload",
+    "unknown_secret_holder": "base64:cGF5bG9hZC1ieXRlcw=="
+}

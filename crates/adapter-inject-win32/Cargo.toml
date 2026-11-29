@@ -1,0 +1,23 @@
+[package]
+name = "adapter-inject-win32"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+# Phase 18 injection adapter (plan rust-rewrite-phase18-injection, a5 §6.1) —
+# the A5-reserved crate holding ALL Win32 keyboard/clipboard/foreground/hook
+# FFI: hand-written `#[link] extern "system"` declarations ONLY. No
+# `enigo`, no `windows`, no `windows-sys` (a6 N5 / war-room lock; the
+# manifest guard's deny-list stays untouched and this package name contains
+# no forbidden dependency — `windows*` is matched on DEPENDENCY names, and
+# this crate declares exactly one: `wl-app`).
+# Dependency direction: adapter-inject-win32 -> wl-app (port impls), never
+# the reverse; `wl-config-tool` must NOT depend on either adapter (plan
+# binding). Windows FFI is `#[cfg(windows)]`, so the ubuntu CI leg builds
+# stubs and fails HERE (adapter layer), never at link time — the
+# `wl-protector` precedent.
+# The composition root (future shell) wires `Win32Injector`, `Win32Clipboard`,
+# `Win32Foreground`, `Win32KeyHook` into one `Win32Stack`.
+[dependencies]
+wl-app = { workspace = true }

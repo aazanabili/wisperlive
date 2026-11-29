@@ -1,0 +1,19 @@
+[package]
+name = "wl-domain"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+# Pure core: serde_json (preserve_order only), zeroize, and serde at exactly the
+# version serde_json 1.0.149 already requires (binding item 2). `idna` is the
+# pure UTS46 host canonicalizer the F-2 Gemini gate shares with the `url`
+# transport (F-RS13-03); `url` is the WHATWG parser itself — `host_of` extracts
+# the host with `url::Url::parse` so the gate sees the EXACT host the transport
+# dials (F-RS13-04). Both are computation only. No I/O, no FFI, no UI/network
+# crates — enforced by the crate graph.
+[dependencies]
+serde_json = { workspace = true }
+zeroize = { workspace = true }
+idna = { workspace = true }
+url = { workspace = true }

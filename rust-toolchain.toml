@@ -1,0 +1,8 @@
+# Pinned channel (never floating `stable`): 1.88.0 satisfies the MSRV of every
+# Phase 1 crate pin (whisper-rs 0.16.0 needs 1.88) and keeps
+# `cargo check`/`cargo clippy` reproducible. Must equal RUST_TOOLCHAIN in
+# .github/workflows/rust-phase1.yml.
+[toolchain]
+channel = "1.88.0"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

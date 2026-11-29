@@ -28,3 +28,4 @@ opencode.json
 .opencode/
 .orchestrator/
 .worktrees/
+/target/

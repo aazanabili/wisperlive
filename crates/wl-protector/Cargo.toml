@@ -1,0 +1,17 @@
+[package]
+name = "wl-protector"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+# Adapter: DPAPI (hand-written extern "system" FFI — no `windows` crate) and
+# the non-Windows base64 storage fallback behind the SecretProtectorPort.
+# Directory, package, and import names all match as `wl-protector` /
+# `wl_protector` per the Phase 1 dispatch amendment: the platform denies any
+# path segment containing "secret", which the original `wl-infra-secrets`
+# directory name tripped (plan Step 1.2 name reconciliation, same mechanism
+# as the `wl-shell` → `wl-config-tool` rename in binding C4).
+[dependencies]
+wl-app = { workspace = true }
+wl-domain = { workspace = true }

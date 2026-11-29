@@ -1,0 +1,13 @@
+{
+    "gemini_consent": 1,
+    "gemini_paid_key_confirmed": "true",
+    "quota_limits": {"x": true, "y": 0, "z": 7, "neg": -3},
+    "local_models": {"m": "downloading", "known": "ready", "other": 5},
+    "dictation_mode": "  live  ",
+    "cleanup_mode": "nope",
+    "polish_mode": " insert ",
+    "chunked_engine": "  groq-whisper  ",
+    "model_size": 42,
+    "chunked_asr_model": 123,
+    "live_engine": "openai-realtime"
+}

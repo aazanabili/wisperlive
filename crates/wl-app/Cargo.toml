@@ -1,0 +1,12 @@
+[package]
+name = "wl-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+# Application layer: use cases + ports only. Depends strictly inward on
+# wl-domain plus thiserror (binding item 4); no adapters, no async runtime.
+[dependencies]
+wl-domain = { workspace = true }
+thiserror = { workspace = true }

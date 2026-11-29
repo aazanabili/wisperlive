@@ -1,0 +1,11 @@
+[package]
+name = "adapter-desktop-x11"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+# Phase 22 Linux/X11 desktop lifecycle adapter: runtime dlopen of libX11 +
+# POSIX/XDG stdlib only. Zero third-party crates; strictly inward to `wl-app`.
+[dependencies]
+wl-app = { workspace = true }

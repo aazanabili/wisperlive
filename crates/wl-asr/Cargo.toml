@@ -1,0 +1,27 @@
+[package]
+name = "wl-asr"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+# ASR seam (plan rust-rewrite-phase6-whisper): the only crate allowed to reach
+# whisper.cpp, and only through the OFF-by-default `whisper` feature so the
+# workspace typechecks/clippy-passes with no cmake and no whisper.cpp build
+# (plan step 6.3). CPU only: whisper-rs 0.16.0 enables zero accelerator
+# features by default (no cuda / metal / vulkan / openblas / coreml).
+[features]
+default = []
+whisper = ["dep:whisper-rs"]
+silero-vad = ["dep:ort"]
+
+# `wl-config-tool` must NOT depend on this crate (plan binding).
+# `wl-app` is the APPLICATION layer this adapter implements a port for
+# (`AsrEnginePort`, proposal a6-local §1): the dependency direction stays
+# wl-asr -> wl-app -> wl-domain. The pinned seam (`transcribe_pcm16`,
+# `AsrError`, `validate_sample_rate`, `SAMPLE_RATE_HZ`) is untouched.
+[dependencies]
+ort = { workspace = true, optional = true }
+thiserror = { workspace = true }
+whisper-rs = { workspace = true, optional = true }
+wl-app = { workspace = true }
