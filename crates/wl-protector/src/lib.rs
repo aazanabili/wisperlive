@@ -80,6 +80,14 @@ fn decrypt_dpapi(envelope: &SecretEnvelope) -> Result<SecretString, UnprotectErr
 /// `dpapi:` on non-Windows decrypt-fails → unavailable, NEVER deleted
 /// (A3 §7.1): the stored bytes stay in the document for the original machine.
 #[cfg(not(windows))]
-fn decrypt_dpapi(_envelope: &SecretEnvelope) -> Result<SecretString, UnprotectError> {
+fn decrypt_dpapi(envelope: &SecretEnvelope) -> Result<SecretString, UnprotectError> {
+    let payload = envelope
+        .payload()
+        .ok_or(UnprotectError::UnsupportedEnvelope)?;
+    // Cross-platform contract: `dpapi:` payloads DECODE everywhere (so a
+    // malformed blob is `InvalidEncoding` on every OS) but only DECRYPT on
+    // Windows. A well-formed blob still fail-closes as `DecryptFailed`;
+    // the envelope is never mutated (A3 §7.1).
+    let _blob = decode(payload)?;
     Err(UnprotectError::DecryptFailed)
 }
