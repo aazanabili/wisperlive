@@ -245,10 +245,7 @@ impl LoopbackServer {
                         }));
                     }
                     Err(ref err)
-                        if matches!(
-                            err.kind(),
-                            ErrorKind::WouldBlock | ErrorKind::Interrupted
-                        ) =>
+                        if matches!(err.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted) =>
                     {
                         thread::sleep(ACCEPT_POLL);
                     }
@@ -339,7 +336,9 @@ fn handle_connection(
     let _active_guard = ActiveConnGuard::new(&tel.active);
 
     if let Err(err) = stream.set_nonblocking(false) {
-        tel.note_io_error(format!("hit#{hit_num} set_nonblocking(false) failed: {err}"));
+        tel.note_io_error(format!(
+            "hit#{hit_num} set_nonblocking(false) failed: {err}"
+        ));
         return;
     }
     if let Err(err) = stream.set_nodelay(true) {
@@ -373,7 +372,9 @@ fn handle_connection(
                 .map(|s| (*s).to_owned())
                 .or_else(|| payload.downcast_ref::<String>().cloned())
                 .unwrap_or_else(|| "non-string panic".to_owned());
-            tel.note_panic(format!("hit#{hit_num} handler panicked on {req_line}: {msg}"));
+            tel.note_panic(format!(
+                "hit#{hit_num} handler panicked on {req_line}: {msg}"
+            ));
             drop(stream);
             return;
         }
