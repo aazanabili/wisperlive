@@ -6,9 +6,7 @@ use std::ptr;
 
 #[cfg(windows)]
 use wl_app::WINDOWS_RUN_SUBKEY;
-use wl_app::{
-    format_windows_run_command, StartupError, StartupRegistrationPort, STARTUP_APP_NAME,
-};
+use wl_app::{format_windows_run_command, StartupError, StartupRegistrationPort, STARTUP_APP_NAME};
 
 #[cfg(windows)]
 const HKEY_CURRENT_USER: isize = -2147483647_isize;
