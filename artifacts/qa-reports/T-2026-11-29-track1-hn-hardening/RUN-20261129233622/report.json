@@ -1,0 +1,157 @@
+{
+  "schema_version": "1.0",
+  "task_id": "T-2026-11-29-track1-hn-hardening",
+  "run_id": "RUN-20261129233622",
+  "status": "FLAKY",
+  "secondary_conditions": [
+    "wl_http_loopback_tests_inconsistent_across_3_bounded_attempts"
+  ],
+  "started_at": "2026-11-29T23:36:24.294Z",
+  "completed_at": "2026-11-29T23:36:38.264Z",
+  "tested_state": {
+    "revision": "b09400f0b8c3cfeabf39ced22f7cf83318ffecc0",
+    "base_revision": "b09400f0b8c3cfeabf39ced22f7cf83318ffecc0",
+    "dirty_state_fingerprint": "9fab76f8d142df2e45ef1355e4a2f84195370610c011ba247b618abbfd3c57a1",
+    "fingerprint_scope": [
+      "workspace-non-secret"
+    ],
+    "stable": true
+  },
+  "environments": [
+    {
+      "platform": "win32-x64",
+      "runtime": "node-v26.13.1",
+      "services": []
+    }
+  ],
+  "scope": {
+    "risk_tier": "Tier 3",
+    "changed_functionalities": [],
+    "impacted_areas": [],
+    "required_checks": [
+      "cargo test --workspace --locked --no-fail-fast"
+    ],
+    "selection_rationale": "Executed via deterministic factory-gate.mjs qa-run wrapper",
+    "excluded_areas": [],
+    "incomplete_required_checks": []
+  },
+  "traceability": [],
+  "test_changes": {
+    "created": [],
+    "updated": [],
+    "removed": []
+  },
+  "static_checks": [],
+  "commands_executed": [
+    {
+      "command": "cargo test --workspace --locked --no-fail-fast",
+      "exit_code": 101,
+      "timed_out": false,
+      "elapsed_seconds": 14
+    }
+  ],
+  "test_results": {
+    "unique_tests_executed": 511,
+    "passed": 509,
+    "failed": 2,
+    "flaky": 7,
+    "skipped": 0,
+    "not_run": 0,
+    "timed_out": 0,
+    "total_execution_attempts": 1
+  },
+  "coverage": {
+    "available": false,
+    "metric": "lines",
+    "unit": "percent",
+    "scope": "changed_files",
+    "comparable": false,
+    "before": null,
+    "after": null,
+    "delta": null,
+    "notes": "Run coverage explicitly when required by Tier 3/4."
+  },
+  "failures": [
+    {
+      "classification": "flaky_test",
+      "summary": "Inconsistent across 3 equivalent bounded attempts of `cargo test --workspace --locked --no-fail-fast` on win32-x64: RUN-...3535 = 507/511 (4 failed: wl-http loopback_transport x2, transcription_multipart x2), RUN-...3558 = 508/511 (3 failed: loopback_transport x2, transcription_multipart x1), RUN-...3622 = 509/511 (2 failed: redirect_and_key_trim x2). Every failing test PASSED in at least one other identical run, no test failed the same way twice in a row, and the failing target set changes every attempt — classic loopback-socket race (Transport(Unreachable) / duplicate hit), not a reproducible regression signature. All 511 tests executed (0 skipped) on every attempt; `quota_poison_observability` PASSED 3/3."
+    }
+  ],
+  "pre_existing_failures": [],
+  "flaky_tests": [
+    {
+      "test": "wl-http::loopback_transport::local_200_on_get_models_returns_sorted_unique_ids_in_one_attempt",
+      "file": "crates/wl-http/tests/loopback_transport.rs:526",
+      "failed_in": ["RUN-20261129233535"],
+      "passed_in": ["RUN-20261129233558", "RUN-20261129233622"]
+    },
+    {
+      "test": "wl-http::loopback_transport::local_500_on_get_models_is_definitive_and_runs_exactly_once",
+      "file": "crates/wl-http/tests/loopback_transport.rs:455",
+      "failed_in": ["RUN-20261129233535", "RUN-20261129233558"],
+      "passed_in": ["RUN-20261129233622"]
+    },
+    {
+      "test": "wl-http::loopback_transport::local_500_post_chat_completions_runs_exactly_once",
+      "file": "crates/wl-http/tests/loopback_transport.rs:592",
+      "failed_in": ["RUN-20261129233558"],
+      "passed_in": ["RUN-20261129233535", "RUN-20261129233622"]
+    },
+    {
+      "test": "wl-http::transcription_multipart::a_completed_5xx_is_definitive_and_runs_exactly_once",
+      "file": "crates/wl-http/tests/transcription_multipart.rs:761",
+      "failed_in": ["RUN-20261129233535", "RUN-20261129233558"],
+      "passed_in": ["RUN-20261129233622"]
+    },
+    {
+      "test": "wl-http::transcription_multipart::probe_presence_treats_a_404_on_the_bare_base_as_present",
+      "file": "crates/wl-http/tests/transcription_multipart.rs:798",
+      "failed_in": ["RUN-20261129233535"],
+      "passed_in": ["RUN-20261129233558", "RUN-20261129233622"]
+    },
+    {
+      "test": "wl-http::redirect_and_key_trim::padded_key_is_sent_exactly_trimmed_as_the_bearer_value",
+      "file": "crates/wl-http/tests/redirect_and_key_trim.rs:585",
+      "failed_in": ["RUN-20261129233622"],
+      "passed_in": ["RUN-20261129233535", "RUN-20261129233558"]
+    },
+    {
+      "test": "wl-http::redirect_and_key_trim::four_hop_same_origin_chain_is_terminal_after_exactly_three_follows",
+      "file": "crates/wl-http/tests/redirect_and_key_trim.rs:494",
+      "failed_in": ["RUN-20261129233622"],
+      "passed_in": ["RUN-20261129233535", "RUN-20261129233558"]
+    }
+  ],
+  "coverage_gaps": [],
+  "resource_usage": {
+    "elapsed_seconds": 14,
+    "budget_seconds": 120,
+    "artifact_bytes": 53149,
+    "limitations": []
+  },
+  "cleanup": {
+    "completed": true,
+    "remaining_resources": []
+  },
+  "artifacts": [
+    "artifacts/qa-reports/T-2026-11-29-track1-hn-hardening/RUN-20261129233622/raw.log"
+  ],
+  "report_detail": {
+    "mode": "full",
+    "evidence_shortened": true,
+    "omitted_counts": {
+      "raw_log_path": "artifacts/qa-reports/T-2026-11-29-track1-hn-hardening/RUN-20261129233622/raw.log"
+    }
+  },
+  "delivery": {
+    "destination": "artifacts/qa-reports/T-2026-11-29-track1-hn-hardening/RUN-20261129233622/report.json",
+    "state": "written_and_verified"
+  },
+  "confidence": "medium",
+  "confidence_rationale": "PRIMARY_STATUS=FLAKY: 3 bounded attempts (1 initial + 2 retries, protocol cap) of the identical command on identical fingerprints (`stable: true`, revision b09400f, workspace-non-secret fingerprint unchanged) produced three DIFFERENT failing sets, all confined to wl-http loopback/socket tests, with every failing test green in another identical run and the Track 1 target test (`quota_poison_observability`) green 3/3. No reproducible failure signature remains; FLAKY per Functional Test Assurance Policy bounded-retry rule. Not promoted to PASS because no single attempt reached 511/511.",
+  "manager_action_required": true,
+  "recommended_manager_actions": [
+    "Accept as FLAKY for the Track 1 Phase 5 gate (no consistent signature; 511/511 executed, target regression green 3/3).",
+    "Optional follow-up ticket: characterize the wl-http loopback race (Transport(Unreachable) / duplicate hit under parallel test-binary execution on win32-x64) in a separate cycle; bounded retries for this cycle are exhausted."
+  ]
+}

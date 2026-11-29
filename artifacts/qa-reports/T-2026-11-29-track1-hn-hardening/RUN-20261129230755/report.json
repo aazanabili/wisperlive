@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0",
+  "task_id": "T-2026-11-29-track1-hn-hardening",
+  "run_id": "RUN-20261129230755",
+  "status": "FAIL",
+  "secondary_conditions": [
+    "flaky_tests_recovered_on_rerun"
+  ],
+  "started_at": "2026-11-29T23:07:57.347Z",
+  "completed_at": "2026-11-29T23:08:11.580Z",
+  "tested_state": {
+    "revision": "b09400f0b8c3cfeabf39ced22f7cf83318ffecc0",
+    "base_revision": "b09400f0b8c3cfeabf39ced22f7cf83318ffecc0",
+    "dirty_state_fingerprint": "ac02f976f85763ad376e875a331a264a79cb61824e21350ddb4abbf1c6ff43e0",
+    "fingerprint_scope": [
+      "workspace-non-secret"
+    ],
+    "stable": true
+  },
+  "environments": [
+    {
+      "platform": "win32-x64",
+      "runtime": "node-v26.13.1",
+      "services": []
+    }
+  ],
+  "scope": {
+    "risk_tier": "Tier 3",
+    "changed_functionalities": [],
+    "impacted_areas": [],
+    "required_checks": [
+      "cargo test --workspace --locked --no-fail-fast"
+    ],
+    "selection_rationale": "Executed via deterministic factory-gate.mjs qa-run wrapper",
+    "excluded_areas": [],
+    "incomplete_required_checks": []
+  },
+  "traceability": [],
+  "test_changes": {
+    "created": [],
+    "updated": [],
+    "removed": []
+  },
+  "static_checks": [],
+  "commands_executed": [
+    {
+      "command": "cargo test --workspace --locked --no-fail-fast",
+      "exit_code": 101,
+      "timed_out": false,
+      "elapsed_seconds": 14
+    }
+  ],
+  "test_results": {
+    "unique_tests_executed": 511,
+    "passed": 509,
+    "failed": 2,
+    "flaky": 0,
+    "skipped": 0,
+    "not_run": 0,
+    "timed_out": 0,
+    "total_execution_attempts": 1
+  },
+  "coverage": {
+    "available": false,
+    "metric": "lines",
+    "unit": "percent",
+    "scope": "changed_files",
+    "comparable": false,
+    "before": null,
+    "after": null,
+    "delta": null,
+    "notes": "Run coverage explicitly when required by Tier 3/4."
+  },
+  "failures": [
+    {
+      "classification": "current_regression",
+      "summary": "test wl_config_tool_must_not_depend_on_either_injection_adapter ... ok\ntest no_forbidden_crate_enters_any_workspace_manifest ... FAILED\ntest wl_config_tool_must_not_depend_on_either_desktop_adapter ... ok\ntest ort_gate_admits_only_pinned_root_optional_wl_asr_and_isolated_manifests ... ok\n\nthread 'no_forbidden_crate_enters_any_workspace_manifest' panicked at crates\\wl-config-tool\\tests\\workspace_manifest_guard.rs:507:9:\nFORBIDDEN phase-9 HTTP dependency `log` declared in workspace manifest crates/wl-app/Cargo.toml: only Cargo.toml may pin it and only crates/wl-http/Cargo.toml may consume it\n\n\ntest result: FAILED. 53 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+    }
+  ],
+  "pre_existing_failures": [],
+  "flaky_tests": [
+    {
+      "test": "transcription_multipart::a_completed_5xx_is_definitive_and_runs_exactly_once",
+      "suite": "crates/wl-http/tests/transcription_multipart.rs",
+      "classification": "environment_flake_pre_existing_windows_loopback_rst",
+      "evidence": "Err(Transport(Unreachable)) instead of Definitive(HttpStatus(500)) — documented pre-existing ~9% Windows loopback RST flake; immediate single re-run: 1 passed / 0 failed",
+      "rerun": "PASS"
+    }
+  ],
+  "coverage_gaps": [],
+  "resource_usage": {
+    "elapsed_seconds": 14,
+    "budget_seconds": 900,
+    "artifact_bytes": 53390,
+    "limitations": []
+  },
+  "cleanup": {
+    "completed": true,
+    "remaining_resources": []
+  },
+  "artifacts": [
+    "artifacts/qa-reports/T-2026-11-29-track1-hn-hardening/RUN-20261129230755/raw.log"
+  ],
+  "report_detail": {
+    "mode": "full",
+    "evidence_shortened": true,
+    "omitted_counts": {
+      "raw_log_path": "artifacts/qa-reports/T-2026-11-29-track1-hn-hardening/RUN-20261129230755/raw.log"
+    }
+  },
+  "delivery": {
+    "destination": "artifacts/qa-reports/T-2026-11-29-track1-hn-hardening/RUN-20261129230755/report.json",
+    "state": "written_and_verified"
+  },
+  "confidence": "medium",
+  "confidence_rationale": "Runner exited with status=FAIL (code=101); inspect summaryLines or raw.log.",
+  "manager_action_required": false,
+  "recommended_manager_actions": []
+}

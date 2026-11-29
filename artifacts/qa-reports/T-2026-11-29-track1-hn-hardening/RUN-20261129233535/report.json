@@ -1,0 +1,109 @@
+{
+  "schema_version": "1.0",
+  "task_id": "T-2026-11-29-track1-hn-hardening",
+  "run_id": "RUN-20261129233535",
+  "status": "FAIL",
+  "secondary_conditions": [],
+  "started_at": "2026-11-29T23:35:37.502Z",
+  "completed_at": "2026-11-29T23:35:51.342Z",
+  "tested_state": {
+    "revision": "b09400f0b8c3cfeabf39ced22f7cf83318ffecc0",
+    "base_revision": "b09400f0b8c3cfeabf39ced22f7cf83318ffecc0",
+    "dirty_state_fingerprint": "9fab76f8d142df2e45ef1355e4a2f84195370610c011ba247b618abbfd3c57a1",
+    "fingerprint_scope": [
+      "workspace-non-secret"
+    ],
+    "stable": true
+  },
+  "environments": [
+    {
+      "platform": "win32-x64",
+      "runtime": "node-v26.13.1",
+      "services": []
+    }
+  ],
+  "scope": {
+    "risk_tier": "Tier 3",
+    "changed_functionalities": [],
+    "impacted_areas": [],
+    "required_checks": [
+      "cargo test --workspace --locked --no-fail-fast"
+    ],
+    "selection_rationale": "Executed via deterministic factory-gate.mjs qa-run wrapper",
+    "excluded_areas": [],
+    "incomplete_required_checks": []
+  },
+  "traceability": [],
+  "test_changes": {
+    "created": [],
+    "updated": [],
+    "removed": []
+  },
+  "static_checks": [],
+  "commands_executed": [
+    {
+      "command": "cargo test --workspace --locked --no-fail-fast",
+      "exit_code": 101,
+      "timed_out": false,
+      "elapsed_seconds": 14
+    }
+  ],
+  "test_results": {
+    "unique_tests_executed": 511,
+    "passed": 507,
+    "failed": 4,
+    "flaky": 0,
+    "skipped": 0,
+    "not_run": 0,
+    "timed_out": 0,
+    "total_execution_attempts": 1
+  },
+  "coverage": {
+    "available": false,
+    "metric": "lines",
+    "unit": "percent",
+    "scope": "changed_files",
+    "comparable": false,
+    "before": null,
+    "after": null,
+    "delta": null,
+    "notes": "Run coverage explicitly when required by Tier 3/4."
+  },
+  "failures": [
+    {
+      "classification": "current_regression",
+      "summary": "running 6 tests\ntest local_200_on_get_models_returns_sorted_unique_ids_in_one_attempt ... FAILED\ntest local_500_on_get_models_is_definitive_and_runs_exactly_once ... FAILED\ntest whole_suite_stays_far_below_the_client_deadline ... ok\ntest local_transport_failure_on_get_models_stops_after_the_policy_ceiling ... ok\n\nthread 'local_200_on_get_models_returns_sorted_unique_ids_in_one_attempt' panicked at crates\\wl-http\\tests\\loopback_transport.rs:526:5:\nassertion `left == right` failed: a successful GET /models must NOT be replayed; hits=2 hops=[+2.0974ms GET /models HTTP/1.1 | accept: application/json | user-agent: WhisperLive/0.1.0 | host: 127.0.0.1:64505 |  | ] || [+6.3804ms GET /models HTTP/1.1 | accept: application/json | user-agent: WhisperLive/0.1.0 | host: 127.0.0.1:64505 |  | ]\n  left: 2\n"
+    }
+  ],
+  "pre_existing_failures": [],
+  "flaky_tests": [],
+  "coverage_gaps": [],
+  "resource_usage": {
+    "elapsed_seconds": 14,
+    "budget_seconds": 120,
+    "artifact_bytes": 54798,
+    "limitations": []
+  },
+  "cleanup": {
+    "completed": true,
+    "remaining_resources": []
+  },
+  "artifacts": [
+    "artifacts/qa-reports/T-2026-11-29-track1-hn-hardening/RUN-20261129233535/raw.log"
+  ],
+  "report_detail": {
+    "mode": "full",
+    "evidence_shortened": true,
+    "omitted_counts": {
+      "raw_log_path": "artifacts/qa-reports/T-2026-11-29-track1-hn-hardening/RUN-20261129233535/raw.log"
+    }
+  },
+  "delivery": {
+    "destination": "artifacts/qa-reports/T-2026-11-29-track1-hn-hardening/RUN-20261129233535/report.json",
+    "state": "written_and_verified"
+  },
+  "confidence": "medium",
+  "confidence_rationale": "Runner exited with status=FAIL (code=101); inspect summaryLines or raw.log.",
+  "manager_action_required": false,
+  "recommended_manager_actions": []
+}
