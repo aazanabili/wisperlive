@@ -4,9 +4,10 @@ use std::fmt;
 #[cfg(windows)]
 use std::ptr;
 
+#[cfg(windows)]
+use wl_app::WINDOWS_RUN_SUBKEY;
 use wl_app::{
     format_windows_run_command, StartupError, StartupRegistrationPort, STARTUP_APP_NAME,
-    WINDOWS_RUN_SUBKEY,
 };
 
 #[cfg(windows)]

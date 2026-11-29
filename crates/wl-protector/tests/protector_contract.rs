@@ -8,7 +8,9 @@
 //! * redacted `Debug`/`Display` on real protected envelopes.
 
 use wl_app::{SecretProtectorPort, UnprotectError};
-use wl_domain::{EnvelopeKind, SecretEnvelope, SecretString};
+use wl_domain::{EnvelopeKind, SecretEnvelope};
+#[cfg(windows)]
+use wl_domain::SecretString;
 use wl_protector::PlatformProtector;
 
 /// `base64("hello-world")` with standard padding and the unpadded variant
