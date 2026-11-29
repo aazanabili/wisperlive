@@ -2,12 +2,14 @@
 //! reject the resolved production config directory before creating any temp
 //! file or directory.
 //!
-//! The rejection test retargets `LOCALAPPDATA` to a disposable temp directory
-//! for its duration: `production_config_directory()` is resolved on every
-//! call (paths.rs contract: "env may change under tests"), so the guard is
-//! exercised against *the resolved production directory of the call* while a
-//! guard regression can NEVER touch the operator's real config. A read-only
-//! assertion additionally pins the ambient resolution shape.
+//! The rejection test retargets the platform's production config root
+//! (`LOCALAPPDATA` on Windows, `XDG_CONFIG_HOME` on POSIX) to a disposable
+//! temp directory for its duration: `production_config_directory()` is
+//! resolved on every call (paths.rs contract: "env may change under tests"),
+//! so the guard is exercised against *the resolved production directory of
+//! the call* while a guard regression can NEVER touch the operator's real
+//! config. A read-only assertion additionally pins the ambient resolution
+//! shape.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -106,10 +108,18 @@ fn save_config_rejects_the_resolved_production_directory() {
         }
     }
 
-    // 2. Retarget production resolution to a disposable directory.
+    // 2. Retarget production resolution to a disposable directory: redirect
+    //    the variable `production_config_directory()` consults on THIS
+    //    platform — `LOCALAPPDATA` on Windows, `XDG_CONFIG_HOME` on POSIX
+    //    (which takes precedence over the `$HOME/.config` fallback).
     let sandbox = TempDir::new("production-redirect");
     let redirect_root = sandbox.path.join("appdata");
-    let _env = EnvGuard::redirect("LOCALAPPDATA", &redirect_root);
+    let redirect_key = if cfg!(windows) {
+        "LOCALAPPDATA"
+    } else {
+        "XDG_CONFIG_HOME"
+    };
+    let _env = EnvGuard::redirect(redirect_key, &redirect_root);
     let resolved = production_config_directory().expect("production dir resolves under redirect");
     assert_eq!(resolved, redirect_root.join("WhisperLive"));
     assert!(
@@ -187,5 +197,5 @@ fn save_config_rejects_the_resolved_production_directory() {
     let written = fs::read(allowed_dir.join("config.json")).expect("positive control file");
     assert!(!written.is_empty());
 
-    // `_env` drops here and restores the ambient LOCALAPPDATA.
+    // `_env` drops here and restores the ambient platform redirect variable.
 }
