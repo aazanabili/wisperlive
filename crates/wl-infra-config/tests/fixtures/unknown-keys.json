@@ -1,0 +1,16 @@
+{
+    "provider": "totally-unknown-provider-xyz",
+    "provider_variant": " keep-me-verbatim ",
+    "provider_base_url": "http://example.invalid/custom",
+    "model": "  model with spaces  ",
+    "transcription_model": "whisper-variant-verbatim",
+    "minimize_to_tray": "yes",
+    "unknown_top": "ünïcode value with \"quotes\" and é",
+    "unknown_number": 42,
+    "unknown_nested": {
+        "arr": [1, 2.5, {"deep": true, "null_value": null}],
+        "obj": {"k": "v"}
+    },
+    "unknown_bool": false,
+    "unknown_secret_holder": "base64:cGF5bG9hZC1ieXRlcw=="
+}

@@ -1,0 +1,7 @@
+{
+    "unknown_int_max": 9223372036854775807,
+    "unknown_big": 99999999999999999999,
+    "unknown_exp": 1e16,
+    "unknown_float": 1.0,
+    "unknown_neg": -0.0
+}

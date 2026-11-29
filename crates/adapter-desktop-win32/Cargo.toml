@@ -1,0 +1,12 @@
+[package]
+name = "adapter-desktop-win32"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+# Phase 22 Win32 desktop lifecycle adapter: hand-written FFI only, zero
+# third-party dependencies (`windows*`, `winapi`, `tray-icon`, `enigo` forbidden).
+# Dependency direction: strictly inward to `wl-app` ONLY.
+[dependencies]
+wl-app = { workspace = true }

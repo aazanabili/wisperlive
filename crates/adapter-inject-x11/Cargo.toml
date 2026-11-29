@@ -1,0 +1,20 @@
+[package]
+name = "adapter-inject-x11"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+# Phase 18 injection adapter (plan rust-rewrite-phase18-injection, a5 §6.2) —
+# the A5-reserved crate holding the Linux/X11 injection stack: runtime
+# `dlopen` of libX11/libXtst (NO link-time `-lX11`, so ubuntu CI needs no
+# `-dev` package and `windows-latest` never links X11) plus the pyperclip-
+# parity `xclip`/`xsel` clipboard subprocess. Hand-written FFI + `std::process`
+# ONLY — no `libloading`, no `x11rb`, no `wayland` crates (a6 N5 /
+# war-room lock; manifest guard deny-list untouched).
+# Dependency direction: adapter-inject-x11 -> wl-app (port impls), never the
+# reverse; `wl-config-tool` must NOT depend on either adapter (plan binding).
+# The composition root wires `X11Injector`, `X11Clipboard`, `X11Foreground`
+# into `X11Stack { key_hook: None }` (a5 §2 — no root-required X11 key tap).
+[dependencies]
+wl-app = { workspace = true }

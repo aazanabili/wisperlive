@@ -1,0 +1,25 @@
+[package]
+name = "wl-http"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+# Phase 9 HTTP adapter (plan rust-rewrite-phase9-http): the ONLY crate that
+# opens provider sockets. `reqwest` is the exact `=0.12.28` pin with
+# default-features off — blocking + json + native-tls ONLY (no rustls, no
+# h2, no gzip/charset: Python's urllib sends no Accept-Encoding either).
+# `serde_json` is declared directly because the response DECODE entry point
+# (`serde_json::from_slice`) cannot be reached through `wl-domain`'s value
+# re-exports; the version and features still come from the single workspace
+# pin, so there is exactly one serde_json in the graph (binding item intent).
+# `wl-config-tool` must NOT depend on this crate (plan binding).
+# `wl-app` is the APPLICATION layer this adapter implements a port for
+# (`ProviderGatewayPort`): the dependency direction stays
+# wl-http -> wl-app -> wl-domain (plan rust-rewrite-phase13-chunked).
+[dependencies]
+log = { workspace = true }
+reqwest = { workspace = true }
+serde_json = { workspace = true }
+wl-app = { workspace = true }
+wl-domain = { workspace = true }

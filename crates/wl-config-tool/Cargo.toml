@@ -1,0 +1,18 @@
+[package]
+name = "wl-config-tool"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+# Headless CLI composition root (A5 N1 carve-out): `verify` and `dump` only —
+# both read-only, stdout/stderr + exit codes, zero GUI/window crates.
+[[bin]]
+name = "wl-config-tool"
+path = "src/main.rs"
+
+[dependencies]
+wl-domain = { workspace = true }
+wl-app = { workspace = true }
+wl-infra-config = { workspace = true }
+wl-protector = { workspace = true }

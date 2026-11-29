@@ -1,0 +1,391 @@
+# Rust Phase 1 CI gates (a10-rust-phase1.md sections 4 + 6.4).
+#
+# This workflow is NEVER a release channel: `permissions: contents: read` only,
+# zero secret references, no path filters (a required status check must
+# always report on every PR), and no release-publishing action. Tag pushes also
+# run these gates: a red guard on a v* tag is an attributable alarm (a10 section 9
+# item 3, detection only) - it cannot block release.yml until the cutover plan
+# inlines the guard as a needs: job.
+name: Rust Phase 1 Gates
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-phase1-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: "1.88.0"             # exact pin; must equal rust-toolchain.toml channel
+  BUDGET_BYTES: 367001600              # 350 * 1024 * 1024, byte-identical to release.yml
+  COOLDOWN_DAYS: 7
+  TRIVY_VERSION: "v0.76.2"           # exact release tag; asset name + SHA-256 pinned in the SBOM scan step
+                                      # must equal the CLI pin used at release.yml:250/:369 (gate parity)
+  RELEASE_ALLOWLIST: .github/scripts/release-channels.allow
+
+jobs:
+  release-guard:
+    # Always reports: it guards release.yml as much as Rust files (no path filter).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Gate self-test (release guard)
+        run: python .github/scripts/check_release_guard.py --self-test
+
+      - name: Detect Rust workspace
+        id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t locks < <(find . -type f -name Cargo.lock \
+            -not -path './target/*' -not -path './.git/*' -not -path './venv/*' \
+            -not -path './.venv/*' -not -path './node_modules/*' \
+            -not -path './.worktrees/*' -not -path './__pycache__/*' | sort)
+          count=${#locks[@]}
+          has_rust=false
+          if [ "$count" -gt 0 ]; then has_rust=true; fi
+          root_list=""
+          for lock in "${locks[@]}"; do
+            dir=$(dirname "$lock")
+            if [ ! -f "$dir/Cargo.toml" ]; then
+              echo "::error::ORPHAN_LOCK: ${lock} has no sibling Cargo.toml - layout escalation required"
+              exit 1
+            fi
+            root_list="${root_list}${dir}"$'\n'
+          done
+          unique_roots=$(printf '%s' "$root_list" | sed '/^$/d' | sort -u | wc -l | tr -d '[:space:]')
+          if [ "${unique_roots:-0}" -gt 1 ]; then
+            echo "::error::LAYOUT_AMBIGUOUS: ${unique_roots} workspace roots detected - layout escalation required"
+            exit 1
+          fi
+          echo "has_rust=${has_rust}" >> "$GITHUB_OUTPUT"
+          {
+            echo ""
+            echo "### detect (${GITHUB_JOB})"
+            echo "| field | value |"
+            echo "| --- | --- |"
+            echo "| has_rust | ${has_rust} |"
+            echo "| Cargo.lock count | ${count} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enforce release-channel freeze
+        run: >-
+          python .github/scripts/check_release_guard.py
+          --repo-root .
+          --allowlist "${{ env.RELEASE_ALLOWLIST }}"
+          --report "artifacts/ci-reports/rust-phase1/${{ github.run_id }}/release-guard-ubuntu-latest.json"
+
+      - name: Upload gate reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-phase1-reports-${{ github.run_id }}-release-guard
+          path: artifacts/ci-reports/rust-phase1/${{ github.run_id }}/
+          if-no-files-found: warn
+
+  crate-cooldown:
+    # Own job so a known-bad crate is never fetched; rust-build needs: it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Gate self-test (crate cooldown)
+        run: python .github/scripts/check_crate_cooldown.py --self-test
+
+      - name: Detect Rust workspace
+        id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t locks < <(find . -type f -name Cargo.lock \
+            -not -path './target/*' -not -path './.git/*' -not -path './venv/*' \
+            -not -path './.venv/*' -not -path './node_modules/*' \
+            -not -path './.worktrees/*' -not -path './__pycache__/*' | sort)
+          count=${#locks[@]}
+          has_rust=false
+          if [ "$count" -gt 0 ]; then has_rust=true; fi
+          root_list=""
+          for lock in "${locks[@]}"; do
+            dir=$(dirname "$lock")
+            if [ ! -f "$dir/Cargo.toml" ]; then
+              echo "::error::ORPHAN_LOCK: ${lock} has no sibling Cargo.toml - layout escalation required"
+              exit 1
+            fi
+            root_list="${root_list}${dir}"$'\n'
+          done
+          unique_roots=$(printf '%s' "$root_list" | sed '/^$/d' | sort -u | wc -l | tr -d '[:space:]')
+          if [ "${unique_roots:-0}" -gt 1 ]; then
+            echo "::error::LAYOUT_AMBIGUOUS: ${unique_roots} workspace roots detected - layout escalation required"
+            exit 1
+          fi
+          echo "has_rust=${has_rust}" >> "$GITHUB_OUTPUT"
+          {
+            echo ""
+            echo "### detect (${GITHUB_JOB})"
+            echo "| field | value |"
+            echo "| --- | --- |"
+            echo "| has_rust | ${has_rust} |"
+            echo "| Cargo.lock count | ${count} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enforce 7-day crate cooldown over Cargo.lock
+        if: steps.detect.outputs.has_rust == 'true'
+        run: >-
+          python .github/scripts/check_crate_cooldown.py
+          --repo-root .
+          --cooldown-days "${{ env.COOLDOWN_DAYS }}"
+          --report "artifacts/ci-reports/rust-phase1/${{ github.run_id }}/crate-cooldown-ubuntu-latest.json"
+
+      - name: Report AWAITING_WORKSPACE
+        if: steps.detect.outputs.has_rust != 'true'
+        run: |
+          echo "crate-cooldown: PASS (AWAITING_WORKSPACE, 0 Rust files)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload gate reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-phase1-reports-${{ github.run_id }}-crate-cooldown
+          path: artifacts/ci-reports/rust-phase1/${{ github.run_id }}/
+          if-no-files-found: warn
+
+  rust-build:
+    needs: crate-cooldown
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Gate self-test (artifact budget)
+        run: python .github/scripts/check_artifact_budget.py --self-test
+
+      - name: Detect Rust workspace
+        id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t locks < <(find . -type f -name Cargo.lock \
+            -not -path './target/*' -not -path './.git/*' -not -path './venv/*' \
+            -not -path './.venv/*' -not -path './node_modules/*' \
+            -not -path './.worktrees/*' -not -path './__pycache__/*' | sort)
+          count=${#locks[@]}
+          has_rust=false
+          if [ "$count" -gt 0 ]; then has_rust=true; fi
+          root_list=""
+          for lock in "${locks[@]}"; do
+            dir=$(dirname "$lock")
+            if [ ! -f "$dir/Cargo.toml" ]; then
+              echo "::error::ORPHAN_LOCK: ${lock} has no sibling Cargo.toml - layout escalation required"
+              exit 1
+            fi
+            root_list="${root_list}${dir}"$'\n'
+          done
+          unique_roots=$(printf '%s' "$root_list" | sed '/^$/d' | sort -u | wc -l | tr -d '[:space:]')
+          if [ "${unique_roots:-0}" -gt 1 ]; then
+            echo "::error::LAYOUT_AMBIGUOUS: ${unique_roots} workspace roots detected - layout escalation required"
+            exit 1
+          fi
+          echo "has_rust=${has_rust}" >> "$GITHUB_OUTPUT"
+          {
+            echo ""
+            echo "### detect (${GITHUB_JOB} / ${{ matrix.os }})"
+            echo "| field | value |"
+            echo "| --- | --- |"
+            echo "| has_rust | ${has_rust} |"
+            echo "| Cargo.lock count | ${count} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report AWAITING_WORKSPACE
+        if: steps.detect.outputs.has_rust != 'true'
+        run: |
+          echo "rust-build (${{ matrix.os }}): PASS (AWAITING_WORKSPACE, 0 Rust files)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install pinned Rust toolchain
+        if: steps.detect.outputs.has_rust == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$RUST_TOOLCHAIN" in
+            stable|latest|beta|nightly)
+              echo "Floating toolchain channel '$RUST_TOOLCHAIN' is forbidden; RUST_TOOLCHAIN must be an exact pin."
+              exit 1
+              ;;
+          esac
+          if [ -f rust-toolchain.toml ]; then
+            channel=$(sed -n 's/^channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' rust-toolchain.toml | head -n 1)
+            if [ "$channel" != "$RUST_TOOLCHAIN" ]; then
+              echo "rust-toolchain.toml channel '$channel' does not equal RUST_TOOLCHAIN '$RUST_TOOLCHAIN'."
+              exit 1
+            fi
+          fi
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt,clippy
+          echo "toolchain $RUST_TOOLCHAIN installed (rustfmt + clippy)"
+
+      - name: Verify lock and manifest consistency
+        if: steps.detect.outputs.has_rust == 'true'
+        shell: bash
+        run: cargo metadata --locked --format-version 1 > /dev/null
+
+      - name: Fetch locked dependencies
+        if: steps.detect.outputs.has_rust == 'true'
+        shell: bash
+        run: cargo fetch --locked
+
+      - name: rustfmt check
+        if: steps.detect.outputs.has_rust == 'true'
+        shell: bash
+        run: cargo fmt --all --check
+
+      - name: Clippy (deny warnings, locked)
+        if: steps.detect.outputs.has_rust == 'true'
+        shell: bash
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Tests (locked)
+        if: steps.detect.outputs.has_rust == 'true'
+        shell: bash
+        run: cargo test --locked
+
+      - name: Release build (locked)
+        if: steps.detect.outputs.has_rust == 'true'
+        shell: bash
+        run: cargo build --release --locked
+
+      - name: Enforce 350MB artifact budget (Rust)
+        if: steps.detect.outputs.has_rust == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python .github/scripts/check_artifact_budget.py \
+            --root . \
+            --budget-bytes "${{ env.BUDGET_BYTES }}" \
+            --require-match \
+            --require-glob 'target/release/wl-config-tool*' \
+            --report "artifacts/ci-reports/rust-phase1/${{ github.run_id }}/rust-build-${{ matrix.os }}.json"
+
+      - name: Generate SBOM (SPDX) for Rust workspace
+        if: steps.detect.outputs.has_rust == 'true'
+        uses: anchore/sbom-action@v0.24.3
+        with:
+          path: .
+          format: spdx
+          output-file: rust-sbom.spdx
+          # SEC-RS2-02 hardening (run 46285707488): this input defaults to true,
+          # so on v* tag pushes the action called the Releases API and got 403
+          # under `permissions: contents: read` ("Resource not accessible by
+          # integration"). This gate is never a release channel: keep the CI
+          # artifact upload only; release SBOM delivery stays in release.yml.
+          upload-release-assets: false
+
+      - name: Scan Rust SBOM (Trivy, fail on CRITICAL)
+        if: steps.detect.outputs.has_rust == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # HN-RS2-1 / SEC-RS2-08: never pipe a mutable installer (install.sh from the
+          # trivy `main` branch) into a shell. Fetch the exact release asset for this
+          # matrix OS and verify a pinned SHA-256 BEFORE extraction (release.yml
+          # nfpm/appimagetool pattern). Unknown OS or checksum mismatch = abort.
+          TMP_POSIX="$RUNNER_TEMP"
+          if command -v cygpath >/dev/null 2>&1; then TMP_POSIX="$(cygpath -u "$TMP_POSIX")"; fi
+          TRIVY_DIR="$TMP_POSIX/trivy-bin"
+          mkdir -p "$TRIVY_DIR"
+          case "${{ matrix.os }}" in
+            ubuntu-latest)
+              TRIVY_ASSET="trivy_${TRIVY_VERSION#v}_Linux-64bit.tar.gz"
+              TRIVY_SHA256="bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf"
+              ;;
+            windows-latest)
+              TRIVY_ASSET="trivy_${TRIVY_VERSION#v}_windows-64bit.zip"
+              TRIVY_SHA256="691f737a7e5566a673c3a74dab9160552ec32101e953b659e5c77443d16dddb6"
+              ;;
+            *)
+              echo "::error::TRIVY_PIN: no pinned asset/checksum for matrix OS '${{ matrix.os }}' - refusing to run the scanner unpinned"
+              exit 1
+              ;;
+          esac
+          TRIVY_URL="https://github.com/aquasecurity/trivy/releases/download/${TRIVY_VERSION}/${TRIVY_ASSET}"
+          ARCHIVE="$TMP_POSIX/$TRIVY_ASSET"
+          for attempt in 1 2 3; do
+            if curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o "$ARCHIVE" "$TRIVY_URL"; then
+              if echo "$TRIVY_SHA256  $ARCHIVE" | sha256sum -c -; then
+                break
+              fi
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::TRIVY_PIN: download failed or SHA-256 mismatch after 3 attempts for $TRIVY_ASSET - aborting (fail closed)"
+              exit 1
+            fi
+            rm -f "$ARCHIVE"
+            echo "Retrying Trivy asset download (attempt $((attempt + 1))/3)..."
+          done
+          case "$TRIVY_ASSET" in
+            *.tar.gz) tar -xzf "$ARCHIVE" -C "$TRIVY_DIR" ;;
+            *.zip)    python -m zipfile -e "$ARCHIVE" "$TRIVY_DIR" ;;
+            *)        echo "::error::TRIVY_PIN: unknown archive type $TRIVY_ASSET"; exit 1 ;;
+          esac
+          rm -f "$ARCHIVE"
+          export PATH="$TRIVY_DIR:$PATH"
+          if ! command -v trivy >/dev/null 2>&1; then
+            echo "::error::TRIVY_PIN: trivy executable not found after extracting $TRIVY_ASSET"
+            exit 1
+          fi
+          trivy version
+          SBOM="rust-sbom.spdx"
+          if [ ! -f "$SBOM" ]; then
+            echo "Expected SBOM file $SBOM was not produced by sbom-action." >&2
+            exit 1
+          fi
+          echo "Scanning SBOM file: $SBOM"
+          trivy sbom "$SBOM" --severity CRITICAL --ignore-unfixed --exit-code 1 --skip-version-check
+
+      - name: Scan Rust lockfile (Trivy, fail on CRITICAL)
+        if: steps.detect.outputs.has_rust == 'true'
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: v0.76.2          # single Trivy version across both gates (default is v0.70.0)
+          scan-type: 'fs'
+          scan-ref: 'Cargo.lock'
+          severity: 'CRITICAL'
+          exit-code: '1'
+          ignore-unfixed: 'true'
+
+      - name: Upload gate reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-phase1-reports-${{ github.run_id }}-${{ matrix.os }}
+          path: artifacts/ci-reports/rust-phase1/${{ github.run_id }}/
+          if-no-files-found: warn

@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.0",
+  "task_id": "T-2026-11-29-track0-live-ci",
+  "run_id": "RUN-20261129205314",
+  "status": "PARTIAL",
+  "secondary_conditions": [
+    "unparsed_or_zero_test_count"
+  ],
+  "started_at": "2026-11-29T20:53:14.886Z",
+  "completed_at": "2026-11-29T20:53:15.377Z",
+  "tested_state": {
+    "revision": "582fd3d02224a484e5139a8e63ef0efcee0b1900",
+    "base_revision": "a6b2f45878186b34b81806646573dfde298c33f7",
+    "dirty_state_fingerprint": "4c8a4b01c70bf0612c2f746ac40ffecf7f51638db6123026c2fb8fe7794fac93",
+    "fingerprint_scope": [
+      "workspace-non-secret"
+    ],
+    "stable": true
+  },
+  "environments": [
+    {
+      "platform": "win32-x64",
+      "runtime": "node-v26.13.1",
+      "services": []
+    }
+  ],
+  "scope": {
+    "risk_tier": "Tier 2",
+    "changed_functionalities": [],
+    "impacted_areas": [],
+    "required_checks": [
+      "python .github/scripts/check_release_guard.py --self-test && uv run --with pyyaml python tests/test_qa_sbom_release_attach.py && python .github/scripts/check_release_guard.py --repo-root . --allowlist .github/scripts/release-channels.allow"
+    ],
+    "selection_rationale": "Executed via deterministic factory-gate.mjs qa-run wrapper",
+    "excluded_areas": [],
+    "incomplete_required_checks": []
+  },
+  "traceability": [],
+  "test_changes": {
+    "created": [],
+    "updated": [],
+    "removed": []
+  },
+  "static_checks": [],
+  "commands_executed": [
+    {
+      "command": "python .github/scripts/check_release_guard.py --self-test && uv run --with pyyaml python tests/test_qa_sbom_release_attach.py && python .github/scripts/check_release_guard.py --repo-root . --allowlist .github/scripts/release-channels.allow",
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 0
+    }
+  ],
+  "test_results": {
+    "unique_tests_executed": 0,
+    "passed": 0,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "not_run": 0,
+    "timed_out": 0,
+    "total_execution_attempts": 0
+  },
+  "coverage": {
+    "available": false,
+    "metric": "lines",
+    "unit": "percent",
+    "scope": "changed_files",
+    "comparable": false,
+    "before": null,
+    "after": null,
+    "delta": null,
+    "notes": "Run coverage explicitly when required by Tier 3/4."
+  },
+  "failures": [],
+  "pre_existing_failures": [],
+  "flaky_tests": [],
+  "coverage_gaps": [],
+  "resource_usage": {
+    "elapsed_seconds": 0,
+    "budget_seconds": 120,
+    "artifact_bytes": 1726,
+    "limitations": []
+  },
+  "cleanup": {
+    "completed": true,
+    "remaining_resources": []
+  },
+  "artifacts": [
+    "artifacts/qa-reports/T-2026-11-29-track0-live-ci/RUN-20261129205314/raw.log"
+  ],
+  "report_detail": {
+    "mode": "compact",
+    "evidence_shortened": true,
+    "omitted_counts": {
+      "raw_log_path": "artifacts/qa-reports/T-2026-11-29-track0-live-ci/RUN-20261129205314/raw.log"
+    }
+  },
+  "delivery": {
+    "destination": "artifacts/qa-reports/T-2026-11-29-track0-live-ci/RUN-20261129205314/report.json",
+    "state": "written_and_verified"
+  },
+  "confidence": "low",
+  "confidence_rationale": "Runner exited 0 on Tier >= 2, but 0 executed tests were parsed from output; inspect raw.log or pass --allow-zero-tests for non-test static checks.",
+  "manager_action_required": false,
+  "recommended_manager_actions": []
+}

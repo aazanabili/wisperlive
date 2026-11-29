@@ -1,0 +1,88 @@
+# Gated Rust rewrite (ADR 0001) — Phase 1 config workspace.
+# Python remains the shipping artifact and the sole production writer: this
+# workspace is read-only on the production config path until the
+# WRITE-PATH-ON-PROD cutover gate passes (plan rust-rewrite-phase1, binding C1).
+
+[workspace]
+resolver = "2"
+members = [
+    "crates/wl-domain",
+    "crates/wl-app",
+    "crates/wl-infra-config",
+    "crates/wl-protector",
+    "crates/wl-config-tool",
+    "crates/wl-asr",
+    "crates/wl-http",
+    # Phase 18 (plan rust-rewrite-phase18-injection): A5-reserved injection
+    # adapter names, created EMPTY of tests — FFI only, policy stays in wl-app.
+    "crates/adapter-inject-win32",
+    "crates/adapter-inject-x11",
+    # Phase 22: zero-crate desktop lifecycle adapters (`wl-app` inward only).
+    "crates/adapter-desktop-win32",
+    "crates/adapter-desktop-x11",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+
+[workspace.dependencies]
+# Exact `=` pins — every direct third-party crate was released well before the
+# 7-day dependency cooldown cutoff (2026-11-10):
+#   serde_json 1.0.149 (2026-01-06)  zeroize 1.8.2 (2025-09-29)
+#   thiserror 2.0.18 (2026-01-18)
+# No other direct crates are permitted in Phase 1 (plan binding list item 2).
+# Phase 25 enables `arbitrary_precision` ONLY in this root pin so raw JSON
+# numeric literals (`99999999999999999999`, `1e16`, `1.0`) round-trip byte-
+# identically; `WRITE-PATH-ON-PROD` remains disabled (binding C1/guard_writable).
+serde_json = { version = "=1.0.149", features = ["preserve_order", "arbitrary_precision"] }
+zeroize = "=1.8.2"
+thiserror = "=2.0.18"
+# Phase 13 host canonicalization (plan rust-rewrite-phase13-chunked, F-RS13-03):
+# the SAME transport IDNA `url` runs (UTS46 domain-to-ASCII). Consumed ONLY by
+# `wl-domain` (`gemini_gate::canonical_host`) — pure computation, no I/O.
+# 1.1.0 is the exact lock-resident release (already `url`'s transitive pin),
+# released well before the 2026-11-10 cooldown cutoff.
+idna = "=1.1.0"
+# Phase 13 transport parser (plan rust-rewrite-phase13-chunked, F-RS13-04):
+# the SAME WHATWG URL parser `reqwest` dials with — `gemini_gate::host_of`
+# extracts the host via `url::Url::parse`, so `\`-as-`/` authority termination
+# and tab/LF/CR preprocessing canonicalize exactly as the wire does. Consumed
+# ONLY by `wl-domain` (pure computation, no I/O). 2.5.8 is the exact
+# lock-resident release (reqwest's transitive pin), released well before the
+# 2026-11-10 cooldown cutoff.
+url = "=2.5.8"
+
+wl-domain = { path = "crates/wl-domain" }
+wl-app = { path = "crates/wl-app" }
+wl-infra-config = { path = "crates/wl-infra-config" }
+# Protector adapter (DPAPI/base64). Directory/package/import aligned as
+# `wl-protector`/`wl_protector`: the platform denies any path segment
+# containing "secret" (Phase 1 dispatch name reconciliation, binding C4 style).
+wl-protector = { path = "crates/wl-protector" }
+# Phase 6 ASR seam (plan rust-rewrite-phase6-whisper): CPU-only whisper.cpp
+# bindings, reachable ONLY through the OFF-by-default `whisper` feature of
+# `wl-asr` (wl-config-tool must not depend on it). Exact `=` pin: 0.16.0
+# (published 2026-03-12, well past the 7-day cooldown) requires Rust 1.88,
+# which is why the toolchain pin is 1.88.0 (plan rust-rewrite-phase12).
+# Default features keep it CPU-only: no cuda / metal / vulkan.
+whisper-rs = "=0.16.0"
+
+# Phase 9 HTTP adapter (plan rust-rewrite-phase9-http):
+#   reqwest 0.12.28 (published 2025-12-22, MSRV 1.64) — the EXACT `=` pin;
+#   0.13.x needs Rust 1.85, past the 1.81.0 toolchain pin, so it is banned.
+#   default-features stay OFF (no rustls / h2 / gzip / charset churn) and the
+#   ONLY permitted features are `blocking`, `json`, and `native-tls`.
+#   log is pinned to the already lock-resident, cooldown-passing release: the
+#   adapter's single log line carries a sanitized URL (userinfo, query, and
+#   fragment stripped) — never a key, body, prompt, or audio bytes.
+reqwest = { version = "=0.12.28", default-features = false, features = ["blocking", "json", "native-tls"] }
+log = "=0.4.35"
+
+# Phase 23-Local Silero-VAD ONNX seam (`crates/wl-asr` optional `silero-vad`
+# feature only): exact `=` pin released 2026-03-05 (past 7-day cooldown), MSRV
+# 1.88 matching rust-toolchain.toml. `default-features = false` forbids
+# `download-binaries`/`ndarray`/GPU features; CPU-only ONNX Runtime loads
+# dynamically at runtime via `load-dynamic`.
+ort = { version = "=2.0.0-rc.12", default-features = false, features = ["load-dynamic", "std", "api-24"] }

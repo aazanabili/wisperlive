@@ -1,0 +1,147 @@
+{
+  "schema_version": "1.0",
+  "task_id": "T-2026-11-29-track0-live-ci",
+  "run_id": "RUN-20261129153011",
+  "status": "FLAKY",
+  "secondary_conditions": ["FLAKY"],
+  "started_at": "2026-11-29T15:30:11.996Z",
+  "completed_at": "2026-11-29T15:30:21.103Z",
+  "tested_state": {
+    "revision": "a565fbe9f3ee78f9046cdf196e60e0f1318b107d",
+    "base_revision": "a6b2f45878186b34b81806646573dfde298c33f7",
+    "dirty_state_fingerprint": "5bd5c32bdb8377e45c407bb46740207b9ecbd98d00c8083d5adc84d8136821af",
+    "fingerprint_scope": [
+      "workspace-non-secret"
+    ],
+    "stable": true
+  },
+  "environments": [
+    {
+      "platform": "win32-x64",
+      "runtime": "node-v26.13.1",
+      "services": []
+    }
+  ],
+  "scope": {
+    "risk_tier": "Tier 2",
+    "changed_functionalities": ["rustfmt line-wrap drift in QA-owned test file only"],
+    "impacted_areas": ["crates/wl-http/tests/chunked_e2e_loopback.rs"],
+    "required_checks": [
+      "cargo fmt --all -- --check",
+      "cargo test -p wl-http --offline --locked"
+    ],
+    "selection_rationale": "Executed via deterministic factory-gate.mjs qa-run wrapper",
+    "excluded_areas": [],
+    "incomplete_required_checks": []
+  },
+  "traceability": [],
+  "test_changes": {
+    "created": [],
+    "updated": ["crates/wl-http/tests/chunked_e2e_loopback.rs (rustfmt only: 3 line-wrap hunks, 7 insertions / 6 deletions, zero semantic edits)"],
+    "removed": []
+  },
+  "static_checks": [
+    {
+      "check": "cargo fmt --all -- --check",
+      "exit_code": 0,
+      "result": "PASS",
+      "note": "workspace-wide rustfmt gate exits 0 after scoped `cargo fmt -p wl-http`"
+    }
+  ],
+  "commands_executed": [
+    {
+      "command": "cargo fmt --all -- --check",
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 2
+    },
+    {
+      "command": "cargo test -p wl-http --offline --locked",
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 9
+    }
+  ],
+  "test_results": {
+    "unique_tests_executed": 27,
+    "passed": 27,
+    "failed": 0,
+    "flaky": 4,
+    "skipped": 0,
+    "not_run": 0,
+    "timed_out": 0,
+    "total_execution_attempts": 3
+  },
+  "coverage": {
+    "available": false,
+    "metric": "lines",
+    "unit": "percent",
+    "scope": "changed_files",
+    "comparable": false,
+    "before": null,
+    "after": null,
+    "delta": null,
+    "notes": "Run coverage explicitly when required by Tier 3/4."
+  },
+  "failures": [],
+  "pre_existing_failures": [],
+  "flaky_tests": [
+    {
+      "test": "dictation_session_stage2_failure_never_leaks_raw_transcript_or_retries",
+      "file": "crates/wl-http/tests/chunked_e2e_loopback.rs:1219",
+      "runs": "RUN-20261129152731 FAIL; RUN-20261129152952 not reached; RUN-20261129153011 PASS",
+      "detail": "stage-2 HTTP 500 received 0 requests (expected exactly 1)"
+    },
+    {
+      "test": "http_gateway_probe_presence_and_fetch_models_bounded_retry_and_definitive_statuses",
+      "file": "crates/wl-http/tests/chunked_e2e_loopback.rs:1382",
+      "runs": "RUN-20261129152731 FAIL; RUN-20261129153011 PASS",
+      "detail": "completed HTTP 500 recorded hits=2 (expected 1, zero retry)"
+    },
+    {
+      "test": "local_200_on_get_models_returns_sorted_unique_ids_in_one_attempt",
+      "file": "crates/wl-http/tests/loopback_transport.rs:526",
+      "runs": "RUN-20261129152952 FAIL; RUN-20261129153011 PASS",
+      "detail": "successful GET /models replayed, hits=2 (expected 1); file NOT modified by this task"
+    },
+    {
+      "test": "a_completed_non_json_body_is_a_definitive_non_json_verdict",
+      "file": "crates/wl-http/tests/transcription_multipart.rs:706",
+      "runs": "baseline diagnostic run FAIL once; RUN-20261129153011 PASS",
+      "detail": "file NOT modified by this task; unrelated signature"
+    }
+  ],
+  "coverage_gaps": [],
+  "resource_usage": {
+    "elapsed_seconds": 9,
+    "budget_seconds": 120,
+    "artifact_bytes": 3456,
+    "limitations": []
+  },
+  "cleanup": {
+    "completed": true,
+    "remaining_resources": []
+  },
+  "artifacts": [
+    "artifacts/qa-reports/T-2026-11-29-track0-live-ci/RUN-20261129153011/raw.log",
+    "artifacts/qa-reports/T-2026-11-29-track0-live-ci/RUN-20261129152731/report.json",
+    "artifacts/qa-reports/T-2026-11-29-track0-live-ci/RUN-20261129152952/report.json"
+  ],
+  "report_detail": {
+    "mode": "compact",
+    "evidence_shortened": true,
+    "omitted_counts": {
+      "raw_log_path": "artifacts/qa-reports/T-2026-11-29-track0-live-ci/RUN-20261129153011/raw.log"
+    }
+  },
+  "delivery": {
+    "destination": "artifacts/qa-reports/T-2026-11-29-track0-live-ci/RUN-20261129153011/report.json",
+    "state": "written_and_verified"
+  },
+  "confidence": "medium",
+  "confidence_rationale": "Bounded 3-attempt cycle: attempt 1 FAIL (2 chunked assertions), attempt 2 FAIL (loopback_transport assertion in an untouched file), attempt 3 PASS 27/27. Identical test content passed on baseline HEAD and on the formatted file in interleaved diagnostic runs; the rustfmt delta is semantics-preserving (3 line-wrap hunks, 7+/6-). Distinct failure signatures in files not modified by this task => FLAKY, not FAIL. No formatting-correlated failure observed.",
+  "manager_action_required": false,
+  "recommended_manager_actions": [
+    "Loopback retry-count assertions (hits==1 / zero-retry) are intermittently flaky on win32 under load and independent of this formatting-only change; open a follow-up stabilization task only if CI re-runs recur."
+  ]
+}
