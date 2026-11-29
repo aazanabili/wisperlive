@@ -302,6 +302,12 @@ jobs:
           path: .
           format: spdx
           output-file: rust-sbom.spdx
+          # SEC-RS2-02 hardening (run 46285707488): this input defaults to true,
+          # so on v* tag pushes the action called the Releases API and got 403
+          # under `permissions: contents: read` ("Resource not accessible by
+          # integration"). This gate is never a release channel: keep the CI
+          # artifact upload only; release SBOM delivery stays in release.yml.
+          upload-release-assets: false
 
       - name: Scan Rust SBOM (Trivy, fail on CRITICAL)
         if: steps.detect.outputs.has_rust == 'true'
