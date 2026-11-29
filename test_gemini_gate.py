@@ -71,6 +71,60 @@ class RoutesToGeminiTests(unittest.TestCase):
         self.assertFalse(routes_to_gemini(base_url="https://api.openai.com/v1"))
         self.assertFalse(routes_to_gemini("custom", "https://api.groq.com/openai/v1"))
 
+    def test_percent_encoded_and_trailing_dot_gemini_hosts_route_to_gemini(self):
+        # F-RS13-02 host canonicalization: the HTTP stack percent-decodes the
+        # host it actually dials and DNS ignores ONE trailing root-label dot,
+        # so BOTH spellings reach the REAL Gemini host — neither escapes F-2.
+        for url in ("https://generativelanguage%2Egoogleapis%2Ecom/v1beta/openai",
+                    "https://generativelanguage.googleapis.com./v1"):
+            with self.subTest(base_url=url):
+                self.assertTrue(routes_to_gemini(base_url=url))
+                self.assertTrue(routes_to_gemini("custom", url))
+                with self.assertRaises(ConsentRequiredError):
+                    require_gemini_route({"provider": "custom",
+                                          "provider_base_url": url})
+        # the decode is ONE round only: double-encoding is NOT Gemini, so a
+        # lookalike cannot be laundered into a match
+        self.assertFalse(routes_to_gemini(
+            base_url="https://generativelanguage%252Egoogleapis%252Ecom/v1"))
+
+    def test_uts46_confusable_gemini_hosts_canonicalize_and_require_consent(self):
+        # F-RS13-03 UTS46 letter mappings: the transport ToASCII converts the
+        # host it actually dials, so a LONG S (U+017F -> s), a FULLWIDTH
+        # letter (U+FF47 -> g) and a MATHEMATICAL alphanumeric (U+1D454 -> g)
+        # all reach the REAL Gemini host. Each spelling must canonicalize to
+        # the sanctioned host and fail closed with ``ConsentRequiredError``
+        # — the gate is a pure leaf (no socket, no transport, no dispatcher),
+        # so the refusal happens with ZERO calls by construction, and EITHER
+        # consent flag unlocks the very same route.
+        spellings = (
+            # U+017F LATIN SMALL LETTER LONG S -> `s`
+            "https://generativelanguage.googleapiſ.com/v1beta/openai",
+            # U+FF47 FULLWIDTH LATIN SMALL LETTER G -> `g`
+            "https://generativelanguage.ｇoogleapis.com/v1beta/openai",
+            # U+1D454 MATHEMATICAL ITALIC SMALL G -> `g`
+            "https://generativelanguage.𝑔oogleapis.com/v1beta/openai",
+        )
+        for url in spellings:
+            with self.subTest(base_url=url):
+                self.assertEqual(gemini_gate._host_of(url),
+                                 "generativelanguage.googleapis.com")
+                self.assertTrue(routes_to_gemini(base_url=url))
+                self.assertTrue(routes_to_gemini("custom", url))
+                with self.assertRaises(ConsentRequiredError):
+                    require_gemini_route({"provider": "custom",
+                                          "provider_base_url": url})
+                # consent OR paid-key (M20) unlocks the confusable route too
+                require_gemini_route({"provider": "custom",
+                                      "provider_base_url": url,
+                                      "gemini_consent": True})
+                require_gemini_route({"provider": "custom",
+                                      "provider_base_url": url,
+                                      "gemini_paid_key_confirmed": True})
+                # a confusable lookalike on ANOTHER host stays non-Gemini
+                self.assertFalse(routes_to_gemini(
+                    base_url="https://evil.example/generativelanguage.googleapiſ.com"))
+
     def test_lookalike_and_malformed_hosts_never_route_to_gemini(self):
         # suffix/prefix spoofing of the Gemini host must NOT match
         self.assertFalse(routes_to_gemini(
@@ -138,6 +192,44 @@ class RequireGeminiRouteTests(unittest.TestCase):
         require_gemini_route({"provider": "ollama-local",
                               "provider_base_url": "http://localhost:11434/v1"})
         require_gemini_route({})                                   # fail-closed ''
+
+    def test_backslash_and_tab_lf_cr_gemini_routes_require_consent_with_zero_calls(self):
+        # F-RS13-04 transport preprocessing: the SAME WHATWG map Rust
+        # ``gemini_gate::host_of`` runs — ``\\`` acts as ``/`` (an authority
+        # terminator for special schemes) and U+0009/U+000A/U+000D are removed
+        # from the ENTIRE URL — so EVERY spelling below reaches the REAL
+        # Gemini host. The gate is a pure leaf (no socket, no transport, no
+        # dispatcher), so each refusal happens with ZERO calls by
+        # construction; either consent flag unlocks the very same route.
+        spellings = (
+            "https:\\\\generativelanguage.googleapis.com\\v1",
+            "https://generativelanguage.googleapis.com\\v1beta\\openai",
+            "https://generativelanguage.\tgoogleapis.com/v1",
+            "https://generativelanguage.\ngoogleapis.com/v1",
+            "https://generativelanguage.\rgoogleapis.com/v1",
+            "https://generativelanguage.googleapis.com\t/v1beta/openai",
+        )
+        for url in spellings:
+            with self.subTest(base_url=url):
+                self.assertEqual(gemini_gate._host_of(url),
+                                 "generativelanguage.googleapis.com")
+                self.assertTrue(routes_to_gemini(base_url=url))
+                self.assertTrue(routes_to_gemini("custom", url))
+                with self.assertRaises(ConsentRequiredError):
+                    require_gemini_route({"provider": "custom",
+                                          "provider_base_url": url})
+                # consent OR paid-key (M20) unlocks the same route
+                require_gemini_route({"provider": "custom",
+                                      "provider_base_url": url,
+                                      "gemini_consent": True})
+                require_gemini_route({"provider": "custom",
+                                      "provider_base_url": url,
+                                      "gemini_paid_key_confirmed": True})
+        # the SAME preprocessing never launders a NON-Gemini host into one
+        self.assertFalse(routes_to_gemini(
+            base_url="https:\\\\evil.example\\v1"))
+        self.assertFalse(routes_to_gemini(
+            base_url="https://evil.\texample/v1"))
 
 
 class SaveRouteTests(unittest.TestCase):

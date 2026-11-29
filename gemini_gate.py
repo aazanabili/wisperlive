@@ -33,18 +33,67 @@ GEMINI_ENGINE_ID = "gemini-live"         # live WS engine id (U2)
 # Endpoint rule (F-2): the registry endpoint host and its subdomains — a
 # Custom base URL on the same host is Gemini-bound traffic too.
 _GEMINI_HOSTS = ("generativelanguage.googleapis.com",)
+# F-RS13-02 host canonicalization — the SAME map Rust `canonical_host` applies.
+# U+3002 / U+FF0E / U+FF61 are the dot variants IDNA folds to "."; strict hex
+# digits and an ASCII-only lowercase keep this a pure-leaf (no URL module).
+_HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
+_DOT_VARIANTS = str.maketrans({"\u3002": ".", "\uff0e": ".", "\uff61": "."})
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+                             "abcdefghijklmnopqrstuvwxyz")
 _CONSENT_MESSAGE = ("Google Gemini stays disabled until you accept the data notice "
                     "in Settings (or confirm a paid key).")
 
 
+def _percent_decode_once(text: str) -> str:
+    """ONE round of ``%HH`` decoding; invalid escapes and literal characters
+    pass through byte-for-byte. A second round is NEVER applied, so ``%252E``
+    decodes to ``%2E`` and never to ``.`` (SecOps F-RS13-02)."""
+    if "%" not in text:
+        return text
+    decoded = bytearray()
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "%" and index + 2 < len(text):
+            pair = text[index + 1:index + 3]
+            if pair[0] in _HEX_DIGITS and pair[1] in _HEX_DIGITS:
+                decoded.append(int(pair, 16))
+                index += 3
+                continue
+        decoded.extend(char.encode("utf-8"))
+        index += 1
+    return decoded.decode("utf-8", "replace")
+
+
 def _host_of(base_url) -> str:
-    """Lowercase hostname of a base URL ('' for a non-string); scheme, port,
-    userinfo, path, query and fragment are stripped — no URL library needed."""
+    """Lowercase, CANONICALIZED hostname of a base URL ('' for a non-string).
+
+    WHATWG input preprocessing comes FIRST (SecOps F-RS13-04): U+0009/U+000A/
+    U+000D are removed from the ENTIRE URL and ``\\`` is treated as ``/`` (an
+    authority terminator) BEFORE the authority is split — the same
+    preprocessing Rust applies by extracting the host with
+    ``url::Url::parse``. Then scheme, port, userinfo, path, query and
+    fragment are stripped, the host is percent-decoded ONCE, the three Unicode
+    dot variants are mapped to '.', ONE trailing '.' is removed, and the
+    result is converted with the built-in ``idna`` codec — the transport
+    ToASCII canonicalization (SecOps F-RS13-03). On ``UnicodeError`` the
+    transport refuses the SAME input, so the host matches NOTHING
+    (fail-closed). ASCII letters are lowercased last."""
     if not isinstance(base_url, str):
         return ""
-    host = base_url.strip().lower().split("//", 1)[-1]
+    host = base_url.replace("\t", "").replace("\n", "").replace("\r", "")
+    host = host.replace("\\", "/")
+    host = host.strip().lower().split("//", 1)[-1]
     host = host.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
-    return host.split("@")[-1].split(":", 1)[0]
+    host = host.split("@")[-1].split(":", 1)[0]
+    host = _percent_decode_once(host).translate(_DOT_VARIANTS)
+    if host.endswith("."):
+        host = host[:-1]
+    try:
+        host = host.encode("idna").decode("ascii")
+    except UnicodeError:
+        return ""
+    return host.translate(_ASCII_LOWER)
 
 
 def _provider_id(value) -> str:
