@@ -1,0 +1,104 @@
+{
+  "schema_version": "1.0",
+  "task_id": "T-2026-11-29-hn-rs2-1-delivery",
+  "run_id": "RUN-20261129123246",
+  "status": "PASS",
+  "secondary_conditions": [],
+  "started_at": "2026-11-29T12:32:46.803Z",
+  "completed_at": "2026-11-29T12:33:02.102Z",
+  "tested_state": {
+    "revision": "34f99b4f6a6ca1c27b9d6b5f1d444a2b2b696489",
+    "base_revision": "a6b2f45878186b34b81806646573dfde298c33f7",
+    "dirty_state_fingerprint": "8bee384c85fd690884dd05b6771b74cb5ec8641626bccec16f8d6dfb9944a235",
+    "fingerprint_scope": [
+      "workspace-non-secret"
+    ],
+    "stable": true
+  },
+  "environments": [
+    {
+      "platform": "win32-x64",
+      "runtime": "node-v26.13.1",
+      "services": []
+    }
+  ],
+  "scope": {
+    "risk_tier": "Tier 3",
+    "changed_functionalities": [],
+    "impacted_areas": [],
+    "required_checks": [
+      "python -m unittest tests/test_ci_mutable_installer.py -f && python .github/scripts/check_release_guard.py --self-test && python .github/scripts/check_release_guard.py --repo-root . && git diff --exit-code -- .github/workflows/release.yml && echo CHECK4_RELEASE_YML_DIFF_EMPTY && python tests/qa_regression_runner.py"
+    ],
+    "selection_rationale": "Executed via deterministic factory-gate.mjs qa-run wrapper",
+    "excluded_areas": [],
+    "incomplete_required_checks": []
+  },
+  "traceability": [],
+  "test_changes": {
+    "created": [],
+    "updated": [],
+    "removed": []
+  },
+  "static_checks": [],
+  "commands_executed": [
+    {
+      "command": "python -m unittest tests/test_ci_mutable_installer.py -f && python .github/scripts/check_release_guard.py --self-test && python .github/scripts/check_release_guard.py --repo-root . && git diff --exit-code -- .github/workflows/release.yml && echo CHECK4_RELEASE_YML_DIFF_EMPTY && python tests/qa_regression_runner.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 15
+    }
+  ],
+  "test_results": {
+    "unique_tests_executed": 652,
+    "passed": 643,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 9,
+    "not_run": 0,
+    "timed_out": 0,
+    "total_execution_attempts": 1
+  },
+  "coverage": {
+    "available": false,
+    "metric": "lines",
+    "unit": "percent",
+    "scope": "changed_files",
+    "comparable": false,
+    "before": null,
+    "after": null,
+    "delta": null,
+    "notes": "Run coverage explicitly when required by Tier 3/4."
+  },
+  "failures": [],
+  "pre_existing_failures": [],
+  "flaky_tests": [],
+  "coverage_gaps": [],
+  "resource_usage": {
+    "elapsed_seconds": 15,
+    "budget_seconds": 600,
+    "artifact_bytes": 6820,
+    "limitations": []
+  },
+  "cleanup": {
+    "completed": true,
+    "remaining_resources": []
+  },
+  "artifacts": [
+    "artifacts/qa-reports/T-2026-11-29-hn-rs2-1-delivery/RUN-20261129123246/raw.log"
+  ],
+  "report_detail": {
+    "mode": "full",
+    "evidence_shortened": true,
+    "omitted_counts": {
+      "raw_log_path": "artifacts/qa-reports/T-2026-11-29-hn-rs2-1-delivery/RUN-20261129123246/raw.log"
+    }
+  },
+  "delivery": {
+    "destination": "artifacts/qa-reports/T-2026-11-29-hn-rs2-1-delivery/RUN-20261129123246/report.json",
+    "state": "written_and_verified"
+  },
+  "confidence": "high",
+  "confidence_rationale": "All executed checks in the declared command passed on a stable workspace state.",
+  "manager_action_required": false,
+  "recommended_manager_actions": []
+}

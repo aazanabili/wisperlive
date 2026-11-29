@@ -1,0 +1,109 @@
+{
+  "schema_version": "1.0",
+  "task_id": "T-2026-11-29-hn-rs2-1-delivery",
+  "run_id": "RUN-20261129122437",
+  "status": "FAIL",
+  "secondary_conditions": [],
+  "started_at": "2026-11-29T12:24:38.474Z",
+  "completed_at": "2026-11-29T12:24:38.593Z",
+  "tested_state": {
+    "revision": "34f99b4f6a6ca1c27b9d6b5f1d444a2b2b696489",
+    "base_revision": "a6b2f45878186b34b81806646573dfde298c33f7",
+    "dirty_state_fingerprint": "757229b9d34c57ba6a0d6df8c2868aee7e8cca02274491d1e6b65b629b5ddba3",
+    "fingerprint_scope": [
+      "workspace-non-secret"
+    ],
+    "stable": true
+  },
+  "environments": [
+    {
+      "platform": "win32-x64",
+      "runtime": "node-v26.13.1",
+      "services": []
+    }
+  ],
+  "scope": {
+    "risk_tier": "Tier 3",
+    "changed_functionalities": [],
+    "impacted_areas": [],
+    "required_checks": [
+      "python -m unittest tests/test_ci_mutable_installer.py -f"
+    ],
+    "selection_rationale": "Executed via deterministic factory-gate.mjs qa-run wrapper",
+    "excluded_areas": [],
+    "incomplete_required_checks": []
+  },
+  "traceability": [],
+  "test_changes": {
+    "created": [],
+    "updated": [],
+    "removed": []
+  },
+  "static_checks": [],
+  "commands_executed": [
+    {
+      "command": "python -m unittest tests/test_ci_mutable_installer.py -f",
+      "exit_code": 1,
+      "timed_out": false,
+      "elapsed_seconds": 0
+    }
+  ],
+  "test_results": {
+    "unique_tests_executed": 0,
+    "passed": 0,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "not_run": 0,
+    "timed_out": 0,
+    "total_execution_attempts": 0
+  },
+  "coverage": {
+    "available": false,
+    "metric": "lines",
+    "unit": "percent",
+    "scope": "changed_files",
+    "comparable": false,
+    "before": null,
+    "after": null,
+    "delta": null,
+    "notes": "Run coverage explicitly when required by Tier 3/4."
+  },
+  "failures": [
+    {
+      "classification": "current_regression",
+      "summary": "F\n======================================================================\nFAIL: test_bootstrap_installer_not_piped_to_shell (tests.test_ci_mutable_installer.RustPhase1MutableInstallerTest.test_bootstrap_installer_not_piped_to_shell)\n(a1) curl/wget/irm/iwr fetch piped into sh/bash/zsh is forbidden.\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"H:\\projects\\wisperlive\\tests\\test_ci_mutable_installer.py\", line 139, in test_bootstrap_installer_not_piped_to_shell\n    self.assertEqual(\n    ~~~~~~~~~~~~~~~~^\n        0,"
+    }
+  ],
+  "pre_existing_failures": [],
+  "flaky_tests": [],
+  "coverage_gaps": [],
+  "resource_usage": {
+    "elapsed_seconds": 0,
+    "budget_seconds": 120,
+    "artifact_bytes": 1242,
+    "limitations": []
+  },
+  "cleanup": {
+    "completed": true,
+    "remaining_resources": []
+  },
+  "artifacts": [
+    "artifacts/qa-reports/T-2026-11-29-hn-rs2-1-delivery/RUN-20261129122437/raw.log"
+  ],
+  "report_detail": {
+    "mode": "full",
+    "evidence_shortened": true,
+    "omitted_counts": {
+      "raw_log_path": "artifacts/qa-reports/T-2026-11-29-hn-rs2-1-delivery/RUN-20261129122437/raw.log"
+    }
+  },
+  "delivery": {
+    "destination": "artifacts/qa-reports/T-2026-11-29-hn-rs2-1-delivery/RUN-20261129122437/report.json",
+    "state": "written_and_verified"
+  },
+  "confidence": "medium",
+  "confidence_rationale": "Runner exited with status=FAIL (code=1); inspect summaryLines or raw.log.",
+  "manager_action_required": false,
+  "recommended_manager_actions": []
+}
