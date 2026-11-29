@@ -10,3 +10,7 @@ publish = false
 [dependencies]
 wl-domain = { workspace = true }
 thiserror = { workspace = true }
+# HN-RS16-01 poison-absorption telemetry stays the counter +
+# `poison_absorptions()` getter ONLY (plan REV 2026-11-30 Option B): the
+# Phase-9 manifest guard forbids a logging capability outside wl-http, so
+# this application layer must NOT declare `log` — why the edge is absent.

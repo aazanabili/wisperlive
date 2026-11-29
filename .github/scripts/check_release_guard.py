@@ -39,6 +39,15 @@ RELEASE_PUBLISH_SIGNALS: Tuple[str, ...] = (
     "gh release upload",
 )
 
+# R3B (HN-RS2-7): anchore/sbom-action defaults `upload-release-assets` to true.
+# Without the explicit `false` pin (8ccc3bd), a v* tag push re-attempts the
+# dynamic Releases API attach and gate health regresses invisibly (fail-in-effect
+# today at the 403 token boundary only). Prose/comments never satisfy the pin.
+SBOM_ACTION_SIGNAL = "anchore/sbom-action"
+SBOM_UPLOAD_PIN_RE = re.compile(r"^\s*upload-release-assets:\s*false\s*$")
+STEP_START_RE = re.compile(r"^(\s*)-\s")
+WITH_BLOCK_START_RE = re.compile(r"^(\s*)with:\s*$")
+
 # R7: Rust outputs must not be wired into any workflow except rust-phase1.yml.
 RUST_OUTPUT_SIGNALS: Tuple[str, ...] = (
     "cargo build",
@@ -221,6 +230,102 @@ def rule_r3_r4(workflows: Dict[str, str], allowlisted: Sequence[str]) -> List[Fi
     return findings
 
 
+def step_extent(lines: Sequence[str], anchor: int) -> Optional[Tuple[int, int]]:
+    """Index range ``[start, end)`` of the ``- `` step entry owning ``lines[anchor]``.
+
+    Returns None when no owning step start can be located; the caller then fails
+    closed — an sbom-action reference we cannot scope is an sbom-action
+    reference we cannot prove is pinned.
+    """
+    anchor_indent = len(lines[anchor]) - len(lines[anchor].lstrip())
+    start = anchor
+    while start >= 0:
+        match = STEP_START_RE.match(lines[start])
+        if match and (start == anchor or len(match.group(1)) < anchor_indent):
+            step_indent = len(match.group(1))
+            end = start + 1
+            while end < len(lines):
+                candidate = lines[end]
+                if not candidate.strip():
+                    end += 1
+                    continue
+                if len(candidate) - len(candidate.lstrip()) <= step_indent:
+                    break
+                end += 1
+            return start, end
+        start -= 1
+    return None
+
+
+def step_with_block(lines: Sequence[str], extent: Tuple[int, int]) -> Optional[List[str]]:
+    """Body lines of the step's ``with:`` mapping, or None if there is no ``with:``."""
+    start, end = extent
+    for index in range(start, end):
+        match = WITH_BLOCK_START_RE.match(lines[index])
+        if not match:
+            continue
+        with_indent = len(match.group(1))
+        body: List[str] = []
+        cursor = index + 1
+        while cursor < end:
+            candidate = lines[cursor]
+            if not candidate.strip():
+                cursor += 1
+                continue
+            if len(candidate) - len(candidate.lstrip()) <= with_indent:
+                break
+            body.append(candidate)
+            cursor += 1
+        return body
+    return None
+
+
+def rule_r3b(workflows: Dict[str, str], allowlisted: Sequence[str]) -> List[Finding]:
+    """R3B: every ``anchore/sbom-action`` step must pin ``upload-release-assets: false``.
+
+    Comments are stripped first, so the pin must be live YAML, never prose; a
+    removed input and an input flipped to ``true`` both FAIL (HN-RS2-7
+    revert-durability for the 8ccc3bd fix). An sbom-action reference whose owning
+    step or ``with:`` block cannot be scoped is reported, not assumed pinned.
+    """
+    findings: List[Finding] = []
+    for name, text in sorted(workflows.items()):
+        if name in allowlisted:
+            continue
+        lines = strip_comments(text).splitlines()
+        for index, line in enumerate(lines):
+            if SBOM_ACTION_SIGNAL not in line:
+                continue
+            extent = step_extent(lines, index)
+            if extent is None:
+                findings.append(
+                    {
+                        "rule": "R3B",
+                        "code": "SBOM_RELEASE_UPLOAD_UNPINNED",
+                        "detail": (
+                            f"{name}: cannot scope {SBOM_ACTION_SIGNAL!r} reference to a "
+                            "step; upload pin unprovable"
+                        ),
+                    }
+                )
+                continue
+            block = step_with_block(lines, extent)
+            if block is None or not any(
+                SBOM_UPLOAD_PIN_RE.match(entry) for entry in block
+            ):
+                findings.append(
+                    {
+                        "rule": "R3B",
+                        "code": "SBOM_RELEASE_UPLOAD_UNPINNED",
+                        "detail": (
+                            f"{name}: {SBOM_ACTION_SIGNAL!r} step must keep "
+                            "`upload-release-assets: false` in its `with:` block"
+                        ),
+                    }
+                )
+    return findings
+
+
 def rule_r5(workflows: Dict[str, str]) -> List[Finding]:
     if RELEASE_WORKFLOW not in workflows:
         return [
@@ -313,6 +418,7 @@ def evaluate(workflows: Dict[str, str], allowlist_text: Optional[str]) -> List[F
     allow_findings, allowlisted = rule_r2(allowlist_text)
     findings.extend(allow_findings)
     findings.extend(rule_r3_r4(workflows, allowlisted))
+    findings.extend(rule_r3b(workflows, allowlisted))
     findings.extend(rule_r5(workflows))
     findings.extend(rule_r6(workflows))
     findings.extend(rule_r7(workflows))
@@ -539,6 +645,40 @@ def self_test() -> int:
     )
     findings = evaluate(mutated, allowlist)
     expect(findings == [], f"releases/download with 64-hex SHA-256 pin passes (got {findings})")
+
+    # R3B fixtures 1+2 (HN-RS2-7): the 8ccc3bd pin must be revert-durable —
+    # deleting the input or flipping it to `true` both FAIL; the exact
+    # `upload-release-assets: false` pin keeps the gate green.
+    sbom_step_pinned = (
+        "    - name: Generate SBOM\n"
+        "      uses: anchore/sbom-action@v0.24.3\n"
+        "      with:\n"
+        "        path: .\n"
+        "        format: spdx\n"
+        "        upload-release-assets: false\n"
+    )
+    mutated = dict(base)
+    mutated[RUST_WORKFLOW] = BASELINE_RUST + sbom_step_pinned.replace(
+        "        upload-release-assets: false\n", "", 1
+    )
+    findings_removed = evaluate(mutated, allowlist)
+    mutated[RUST_WORKFLOW] = BASELINE_RUST + sbom_step_pinned.replace(
+        "upload-release-assets: false", "upload-release-assets: true", 1
+    )
+    findings_true = evaluate(mutated, allowlist)
+    expect(
+        any(f.get("rule") == "R3B" for f in findings_removed)
+        and any(f.get("rule") == "R3B" for f in findings_true),
+        "sbom-action pin removed or flipped to true => FAIL via R3B",
+    )
+
+    mutated = dict(base)
+    mutated[RUST_WORKFLOW] = BASELINE_RUST + sbom_step_pinned
+    findings = evaluate(mutated, allowlist)
+    expect(
+        findings == [],
+        f"sbom-action pinned to upload-release-assets: false passes (got {findings})",
+    )
 
     if failures:
         print(f"SELF-TEST FAIL: {len(failures)} fixture(s) violated expectations")

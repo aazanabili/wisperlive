@@ -15,3 +15,7 @@ publish = false
 [dependencies]
 wl-app = { workspace = true }
 wl-domain = { workspace = true }
+# HN-RS1-04: `Zeroizing` wraps the invalid-UTF-8 plaintext validation path.
+# Workspace pin `=1.8.2` (also used by `wl-domain`'s `SecretString`) — no new
+# crate enters the graph.
+zeroize = { workspace = true }

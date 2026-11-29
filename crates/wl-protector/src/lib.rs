@@ -17,6 +17,7 @@ mod dpapi;
 
 use wl_app::{ProtectError, SecretProtectorPort, UnprotectError};
 use wl_domain::{EnvelopeKind, SecretEnvelope, SecretString};
+use zeroize::Zeroizing;
 
 use crate::base64_obfuscation::{decode, encode};
 
@@ -55,15 +56,23 @@ fn protect_impl(plaintext: &SecretString) -> Result<SecretEnvelope, ProtectError
     Ok(SecretEnvelope::new(format!("dpapi:{}", encode(&blob))))
 }
 
+/// HN-RS1-04: validate UTF-8 while the bytes live in a `Zeroizing` buffer —
+/// the failure path (and the post-copy success path) drops ZEROED memory.
+/// `mode()`-style byte-exactness is not needed here: only `DecryptFailed`
+/// vs `SecretString` is observable.
+fn secret_from_utf8(bytes: Vec<u8>) -> Result<SecretString, UnprotectError> {
+    let bytes = Zeroizing::new(bytes);
+    let text = std::str::from_utf8(bytes.as_ref()).map_err(|_| UnprotectError::DecryptFailed)?;
+    Ok(SecretString::new(text.to_owned()))
+}
+
 fn decrypt_base64(envelope: &SecretEnvelope) -> Result<SecretString, UnprotectError> {
     let payload = envelope
         .payload()
         .ok_or(UnprotectError::UnsupportedEnvelope)?;
-    let bytes = decode(payload)?;
     // Python decodes with `validate=True` then `.decode("utf-8")`; a Unicode
     // error is an undecryptable entry (fail-closed, envelope untouched).
-    let plaintext = String::from_utf8(bytes).map_err(|_| UnprotectError::DecryptFailed)?;
-    Ok(SecretString::new(plaintext))
+    secret_from_utf8(decode(payload)?)
 }
 
 #[cfg(windows)]
@@ -71,10 +80,9 @@ fn decrypt_dpapi(envelope: &SecretEnvelope) -> Result<SecretString, UnprotectErr
     let payload = envelope
         .payload()
         .ok_or(UnprotectError::UnsupportedEnvelope)?;
+    // Ciphertext envelope bytes (never plaintext) stay outside the wrapper.
     let blob = decode(payload)?;
-    let bytes = dpapi::unprotect(&blob).map_err(|_| UnprotectError::DecryptFailed)?;
-    let plaintext = String::from_utf8(bytes).map_err(|_| UnprotectError::DecryptFailed)?;
-    Ok(SecretString::new(plaintext))
+    secret_from_utf8(dpapi::unprotect(&blob).map_err(|_| UnprotectError::DecryptFailed)?)
 }
 
 /// `dpapi:` on non-Windows decrypt-fails → unavailable, NEVER deleted

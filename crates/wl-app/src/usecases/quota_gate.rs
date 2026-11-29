@@ -15,7 +15,8 @@
 //! is injected ([`Clock`]), exactly like Python `clock=time.time`.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use wl_domain::groq_wire::GROQ_ENGINE_ID;
 use wl_domain::quota::{
@@ -146,15 +147,32 @@ impl QuotaGate {
     }
 }
 
+/// HN-RS16-01: a poisoned gate means some thread panicked while the quota
+/// lock was held. Absorption stays total (ledger state is valid — reserve
+/// and settle are pure), but it is NEVER silent.
+static POISON_ABSORPTIONS: AtomicUsize = AtomicUsize::new(0);
+
+fn lock_gate(gate: &SharedQuotaGate) -> MutexGuard<'_, QuotaGate> {
+    gate.lock().unwrap_or_else(|poisoned| {
+        // Telemetry is the counter bump + [`poison_absorptions`] getter ONLY
+        // (plan REV 2026-11-30 Option B): no logger edge may enter wl-app.
+        POISON_ABSORPTIONS.fetch_add(1, Ordering::Relaxed);
+        poisoned.into_inner()
+    })
+}
+
+/// Observability getter: QA asserts deltas; the Phase 28/29 diagnostics
+/// surface may poll it. Zeroed-lookup, no lock.
+pub fn poison_absorptions() -> usize {
+    POISON_ABSORPTIONS.load(Ordering::Relaxed)
+}
+
 /// Lock the session gate exactly ONCE for the whole reserve pair and
 /// release BEFORE dispatch: the quota lock is NEVER held across a
 /// gateway/ASR call. Lock poisoning is TOTAL (no `unwrap`) — `reserve` is
 /// pure, so a poisoned guard still holds a valid ledger state.
 pub fn reserve_shared(gate: &SharedQuotaGate, audio_seconds: f64) -> Result<(), QuotaRefusal> {
-    let mut guard = match gate.lock() {
-        Ok(guard) => guard,
-        Err(poisoned) => poisoned.into_inner(),
-    };
+    let mut guard = lock_gate(gate);
     guard.reserve(audio_seconds)
 }
 
@@ -164,10 +182,7 @@ pub fn reserve_shared(gate: &SharedQuotaGate, audio_seconds: f64) -> Result<(), 
 /// [`QuotaGate::settle_cloud_live`] is pure ledger math, so a poisoned guard
 /// still holds a valid ledger (no `unwrap`).
 pub fn settle_cloud_live_shared(gate: &SharedQuotaGate, elapsed_secs: i64) {
-    let mut guard = match gate.lock() {
-        Ok(guard) => guard,
-        Err(poisoned) => poisoned.into_inner(),
-    };
+    let mut guard = lock_gate(gate);
     guard.settle_cloud_live(elapsed_secs);
 }
 

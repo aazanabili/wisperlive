@@ -16,6 +16,25 @@ pub(crate) type XUngrabKeyFn = unsafe extern "C" fn(*mut c_void, c_int, c_uint, 
 pub(crate) type XPendingFn = unsafe extern "C" fn(*mut c_void) -> c_int;
 pub(crate) type XNextEventFn = unsafe extern "C" fn(*mut c_void, *mut XEventRaw) -> c_int;
 pub(crate) type XSyncFn = unsafe extern "C" fn(*mut c_void, c_int) -> c_int;
+pub(crate) type XErrorHandlerFn = unsafe extern "C" fn(*mut c_void, *mut XErrorEventHead) -> c_int;
+/// `XErrorHandler XSetErrorHandler(XErrorHandler)` — nullable fn-ptr args/return
+/// are ABI-exact as `Option<…>`.
+pub(crate) type XSetErrorHandlerFn =
+    unsafe extern "C" fn(Option<XErrorHandlerFn>) -> Option<XErrorHandlerFn>;
+
+/// Head of `XErrorEvent` (Xlib `XErrorEvent` C ABI: `int type; Display*;
+/// XID resourceid; unsigned long serial; u8 error_code; u8 request_code;
+/// u8 minor_code`) — only the prefix is read inside an error-trap window.
+#[repr(C)]
+pub(crate) struct XErrorEventHead {
+    pub error_type: c_int,
+    pub display: *mut c_void,
+    pub resource_id: c_ulong,
+    pub serial: c_ulong,
+    pub error_code: u8,
+    pub request_code: u8,
+    pub minor_code: u8,
+}
 
 #[repr(C)]
 pub(crate) struct XKeyEventHead {

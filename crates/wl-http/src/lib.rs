@@ -18,7 +18,8 @@
 //!   EXACTLY once either way (H6).
 //!
 //! Privacy (H3/D2): the key rides in `Authorization: Bearer …` only when
-//! non-empty and is NEVER logged; bodies, prompts, and audio never reach a
+//! non-blank after HN-RS9-02's trim and is NEVER logged; bodies, prompts,
+//! and audio never reach a
 //! sink; the single log line carries [`safe_url_for_log`] output (userinfo,
 //! query, and fragment stripped). Failures carry NO provider-supplied text —
 //! not even a URL — so no downstream message can echo a credential (Python
@@ -28,8 +29,10 @@
 //! runs under [`MODELS_TIMEOUT`] (15 s) / [`GENERATION_TIMEOUT`] (120 s).
 //! reqwest's total timeout spans connect + response + body read — the
 //! stricter equivalent of Python's H5 deadline, so `READ_CHUNK_BYTES`
-//! chunking has no counterpart here. TLS verification and the 10-redirect
-//! cap stay at reqwest's defaults (Python's urllib follows redirects too).
+//! chunking has no counterpart here. TLS verification stays at reqwest's
+//! default; redirects are pinned by `redirect::policy` (HN-RS9-01:
+//! same-origin as the ORIGINAL endpoint, ≤3 hops — Python's urllib follows
+//! redirects too, but never cross-origin).
 
 use std::collections::BTreeSet;
 use std::io::Read;
@@ -41,6 +44,7 @@ use wl_domain::retry::{call_billable_post, call_idempotent_get};
 use wl_domain::wire::{GENERATION_TIMEOUT, MAX_RESPONSE_BYTES, MODELS_TIMEOUT};
 use wl_domain::Value;
 
+mod redirect;
 pub mod transcription;
 
 pub use transcription::{
@@ -211,6 +215,7 @@ fn client(timeout: Duration) -> HttpResult<Client> {
     Client::builder()
         .user_agent(USER_AGENT)
         .timeout(timeout)
+        .redirect(crate::redirect::policy())
         .build()
         .map_err(|_| AttemptFailure::Transport(ProviderError::Unreachable))
 }
@@ -238,8 +243,13 @@ fn send(
 /// absent or empty key simply omits the header. The value is validated HERE
 /// so a malformed key is a permanent `Definitive` rejection instead of
 /// something the idempotent GET would pointlessly replay.
+///
+/// HN-RS9-02: trim BEFORE the emptiness check — a whitespace-only key must
+/// contribute NOTHING to the wire (byte-identical to keyless) and a padded
+/// key is sent trimmed. `HeaderValue::from_str` below still rejects
+/// CR/LF/CTL, so header injection remains impossible.
 fn authorization(api_key: Option<&str>) -> HttpResult<Option<HeaderValue>> {
-    let Some(key) = api_key.filter(|key| !key.is_empty()) else {
+    let Some(key) = api_key.map(str::trim).filter(|key| !key.is_empty()) else {
         return Ok(None);
     };
     let value = HeaderValue::from_str(&format!("Bearer {key}"))

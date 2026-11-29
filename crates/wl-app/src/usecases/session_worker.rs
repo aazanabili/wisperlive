@@ -30,7 +30,10 @@ pub enum WorkerRunner {
         gateway: Arc<dyn ProviderGatewayPort + Send + Sync>,
         config: LocalEngineConfig,
         quota: SharedQuotaGate,
-        verified_store: Option<(Arc<dyn VerifiedModelStorePort>, ModelManifest)>,
+        /// HN-RS23-07 (Design A): non-optional — a local worker can only be
+        /// constructed with verified-store wiring, so skipping verification
+        /// cannot compile (no `LocalEngine::new` fallback in `worker_loop`).
+        verified_store: (Arc<dyn VerifiedModelStorePort>, ModelManifest),
     },
     Custom {
         engine: Box<dyn SessionSegmentEngine>,
@@ -69,16 +72,14 @@ pub fn worker_loop(shared: Arc<SessionShared>, segment_q: Arc<SegmentQueue>, run
         } => {
             let asr_wrap = ArcAsr(asr);
             let gw = ArcGateway(gateway);
-            let mut engine = match verified_store.as_ref() {
-                Some((store, manifest)) => LocalEngine::with_verified_store(
-                    &asr_wrap,
-                    &gw,
-                    quota,
-                    store.as_ref(),
-                    manifest.clone(),
-                ),
-                None => LocalEngine::new(&asr_wrap, &gw, quota),
-            };
+            let (store, manifest) = verified_store;
+            let mut engine = LocalEngine::with_verified_store(
+                &asr_wrap,
+                &gw,
+                quota,
+                store.as_ref(),
+                manifest.clone(),
+            );
             if let Err(err) = engine.start(config) {
                 let mapped = SessionEngineError::from_local(err);
                 drain_failed_start(&shared, &segment_q, &mapped);

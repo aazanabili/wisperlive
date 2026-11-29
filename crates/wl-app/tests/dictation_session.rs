@@ -20,22 +20,23 @@ use wl_app::ports::{
     AuthHeader, LiveConnection, LiveDecoderPort, LiveEndpoint, LiveTransportPort, KEYEVENTF_UNICODE,
 };
 use wl_app::usecases::cleanup::OLLAMA_BASE_URL;
+use wl_app::usecases::quota_gate::{QuotaGate, SharedQuotaGate};
 use wl_app::usecases::segment_queue::{SegmentQueue, SegmentTake};
 use wl_app::{
     ActorClock, AsrEnginePort, AsrFailure, AudioBlockSink, AudioCapturePort, BlockQueue, BlockTake,
     ClipboardPort, CopyError, DictationSession, ForegroundPort, InjectorPort, InputEvent,
     ModelManifest, ModelVerifyError, PolishOutcome, PresenceError, ProviderGatewayPort,
     RecorderError, SessionEngineError, SessionFactories, SessionPreflightError,
-    SessionSegmentEngine, SessionTyperPort, SessionUiPort, SleeperPort, SpanRegistry, TyperActor,
-    TyperActorDeps, VadScorerPort, VerifiedModelStorePort, WindowToken, MAX_GAP_SUBMISSIONS,
-    REPLACE_EXPERIMENTAL,
+    SessionSegmentEngine, SessionStartError, SessionTyperPort, SessionUiPort, SleeperPort,
+    SpanRegistry, TyperActor, TyperActorDeps, VadScorerPort, VerifiedModelStorePort, WindowToken,
+    MAX_GAP_SUBMISSIONS, REPLACE_EXPERIMENTAL,
 };
 use wl_domain::live::{LiveCommand, LiveServerEvent, TransportFailure};
 use wl_domain::retry::{AttemptFailure, ProviderReject};
 use wl_domain::{
-    base64_encode, pcm16_to_wav_bytes, rust_default_manifest, EmissionKind, EmissionOut, Map,
-    SegmentIn, SegmentStatus, SessionState, VadConfig, Value, WordSpan, BLOCK_QUEUE_MAX,
-    PCM_SAMPLE_RATE_HZ, QUOTA_OFFERING_OPTIONS, WINDOW_BYTES,
+    base64_encode, build_session_config, pcm16_to_wav_bytes, rust_default_manifest, EmissionKind,
+    EmissionOut, Map, SegmentIn, SegmentStatus, SessionState, VadConfig, Value, WordSpan,
+    BLOCK_QUEUE_MAX, PCM_SAMPLE_RATE_HZ, QUOTA_OFFERING_OPTIONS, WINDOW_BYTES,
 };
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -976,6 +977,16 @@ fn chunked_two_workers_out_of_order_completion_emits_strict_order_and_polishes()
 fn local_session_off_and_stage2_failure_never_emits_raw_transcript() {
     let store = TempModelStore::with_base_model("local");
 
+    // HN-RS23-07 Design A: the local default path is fail-closed without a
+    // verified store, so the behavioral halves below wire the fake store
+    // (same pattern as `with_verified_store_starts_local_session_*`). The
+    // fail-closed unwired seam has its own dedicated test.
+    let verified_ggml_path = store.root.join("verified-cache").join("ggml-base.bin");
+    fs::create_dir_all(verified_ggml_path.parent().expect("verified-cache parent"))
+        .expect("create verified-cache dir");
+    fs::write(&verified_ggml_path, b"verified-ggml-payload").expect("write verified ggml");
+    let verified_store = FakeVerifiedStore::returning(Ok(verified_ggml_path));
+
     // 1) Local + cleanup off emits via AsrEnginePort fake.
     {
         let capture = FakeCapture::new();
@@ -985,7 +996,8 @@ fn local_session_off_and_stage2_failure_never_emits_raw_transcript() {
         let typer_rig = build_typer_rig("insert");
         let actor_for_factory = Arc::clone(&typer_rig.actor);
 
-        let mut factories = SessionFactories::with_ports(capture.clone(), gw.clone());
+        let mut factories = SessionFactories::with_ports(capture.clone(), gw.clone())
+            .with_verified_store(verified_store.clone(), rust_default_manifest());
         factories.asr = Some(asr);
         factories.vad_config = VadConfig {
             onset_windows: 2,
@@ -1041,7 +1053,8 @@ fn local_session_off_and_stage2_failure_never_emits_raw_transcript() {
         let typer_rig = build_typer_rig("insert");
         let actor_for_factory = Arc::clone(&typer_rig.actor);
 
-        let mut factories = SessionFactories::with_ports(capture.clone(), gw);
+        let mut factories = SessionFactories::with_ports(capture.clone(), gw)
+            .with_verified_store(verified_store.clone(), rust_default_manifest());
         factories.asr = Some(asr);
         factories.vad_config = VadConfig {
             onset_windows: 2,
@@ -1699,4 +1712,60 @@ fn with_verified_store_fails_closed_before_arming_capture_on_verify_errors() {
         }
         assert!(ui.beeps().contains(&(400, 300)));
     }
+}
+
+// ---------------- HN-RS23-07 Design A — fail-closed seam (proposal §4) --------
+
+#[test]
+fn local_default_path_without_verified_store_fails_closed_before_capturing() {
+    let store = TempModelStore::with_base_model("no-verified-wiring");
+    let capture = FakeCapture::new();
+    let gw = FakeGateway::new();
+    let ui = FakeUi::new();
+    let asr = FakeAsr::ready();
+
+    let mut factories = SessionFactories::with_ports(capture.clone(), gw);
+    factories.asr = Some(asr.clone());
+    factories.ui = ui.clone();
+
+    let view = local_ready_view(&store.path_str());
+
+    // (1) TYPED seam: `build_segment_runners` refuses the local branch BEFORE
+    // any engine construction with the exact Design A preflight variant — not
+    // a generic failure, and not a silent `LocalEngine::new` fallback.
+    let snapshot = build_session_config(&view, "sess-qa-unwired", 0, BTreeMap::new());
+    let quota: SharedQuotaGate = Arc::new(Mutex::new(QuotaGate::for_session(
+        snapshot.dictation_mode.clone(),
+        &snapshot.quota_limits,
+        Arc::new(|| 0_i64),
+    )));
+    let typed = factories
+        .build_segment_runners("local", &snapshot, &quota)
+        .err()
+        .expect("the local branch must fail closed without a verified store");
+    assert_eq!(
+        typed,
+        SessionStartError::Preflight(SessionPreflightError::VerifiedModelStoreRequired)
+    );
+
+    // (2) END-TO-END: `maybe_start` surfaces the typed verdict through the UI
+    // status line (D11-safe message) and NEVER arms the recorder.
+    let mut session = DictationSession::new(factories);
+    assert!(session.maybe_start(&view, &BTreeMap::new()));
+    assert_eq!(
+        capture.start_calls(),
+        0,
+        "capture must never arm without verified-store wiring"
+    );
+    assert_eq!(session.state(), SessionState::Idle);
+    assert!(!session.is_active());
+    assert_eq!(asr.transcribe_count(), 0, "no ASR call may happen unwired");
+    assert!(session.emissions().is_empty());
+    let statuses = ui.statuses();
+    assert!(
+        statuses.iter().any(|(msg, state)| state == "error"
+            && msg.contains("local models require verified store wiring")),
+        "the typed preflight verdict must reach the status line, got {statuses:?}"
+    );
+    assert!(ui.beeps().contains(&(400, 300)));
 }

@@ -141,16 +141,22 @@ impl SessionFactories {
         let asr_wrap = ArcAsr(Arc::clone(asr));
         let gw_wrap = ArcGateway(Arc::clone(&self.gateway));
         let cfg = local_config_from(snapshot);
-        let mut engine = match &self.verified_store {
-            Some((store, manifest)) => LocalEngine::with_verified_store(
-                &asr_wrap,
-                &gw_wrap,
-                Arc::clone(quota),
-                store.as_ref(),
-                manifest.clone(),
-            ),
-            None => LocalEngine::new(&asr_wrap, &gw_wrap, Arc::clone(quota)),
-        };
+        // HN-RS23-07 (Design A): skipping verification is a typed fail-closed
+        // error, never a silent `LocalEngine::new` fallback. Checked BEFORE any
+        // engine construction / capture arming (HN-RS23-04 ordering).
+        let (store, manifest) =
+            self.verified_store
+                .as_ref()
+                .ok_or(SessionStartError::Preflight(
+                    SessionPreflightError::VerifiedModelStoreRequired,
+                ))?;
+        let mut engine = LocalEngine::with_verified_store(
+            &asr_wrap,
+            &gw_wrap,
+            Arc::clone(quota),
+            store.as_ref(),
+            manifest.clone(),
+        );
         engine
             .start(cfg.clone())
             .map_err(SessionStartError::Local)?;
@@ -159,7 +165,7 @@ impl SessionFactories {
             gateway: Arc::clone(&self.gateway),
             config: cfg,
             quota: Arc::clone(quota),
-            verified_store: self.verified_store.clone(),
+            verified_store: (Arc::clone(store), manifest.clone()),
         }])
     }
 

@@ -130,7 +130,13 @@ pub enum SessionPreflightError {
     LocalBackendUnavailable,
     TransportUnavailable,
     UnsupportedLiveEngine,
-    ModelNotDownloaded { model_id: String },
+    ModelNotDownloaded {
+        model_id: String,
+    },
+    /// HN-RS23-07 (Design A): the local path must never construct an unverified
+    /// engine — missing `VerifiedModelStorePort` wiring fails closed as a typed
+    /// error instead of silently downgrading to `LocalEngine::new`.
+    VerifiedModelStoreRequired,
 }
 
 impl fmt::Display for SessionPreflightError {
@@ -155,6 +161,9 @@ impl fmt::Display for SessionPreflightError {
                 "The local model '{model_id}' is not downloaded yet. Open Settings > Models to \
                  download it before recording."
             ),
+            Self::VerifiedModelStoreRequired => {
+                formatter.write_str("local models require verified store wiring")
+            }
         }
     }
 }
